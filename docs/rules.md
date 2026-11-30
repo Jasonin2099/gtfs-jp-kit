@@ -48,6 +48,7 @@ same in both profiles.
 | `empty-required-field` | error | a 必須 column is empty in a row |
 | `recommended-field-empty` | info | a 推奨 column is missing or empty (counts per file) |
 | `unneeded-field` | info | default_lang, tts_stop_name, stop_timezone are 不要 for domestic feeds |
+| `flex-not-accepted-by-google` | info | the feed contains GTFS-Flex (location_groups.txt, location_group_stops.txt, locations.geojson, booking_rules.txt, or stop_times.txt rows with location_id / location_group_id). The spec keeps Flex 任意 because, as of the end of December 2025, Google 乗換案内 does not accept datasets that contain it (§8.2 「Flex 拡張」). Flex itself is not validated; use the MobilityData validator for that |
 
 ## Values ([JP] rules)
 

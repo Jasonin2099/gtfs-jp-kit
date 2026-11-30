@@ -58,3 +58,20 @@ def test_unneeded_default_lang(make_feed):
         "feed_end_date,feed_version\nX,https://example.jp,ja,ja,20260101,20261231,1\n"
     )
     assert codes(structure.unneeded_fields(make_feed(feed_info=info))) == ["unneeded-field"]
+
+
+def test_flex_files(make_feed, tozai):
+    assert list(structure.flex_files(tozai)) == []
+    feed = make_feed(booking_rules="booking_rule_id,booking_type\nB1,1\n")
+    found = list(structure.flex_files(feed))
+    assert [(f.code, f.severity, f.file) for f in found] == [
+        ("flex-not-accepted-by-google", "info", "booking_rules.txt")
+    ]
+
+
+def test_flex_stop_times_columns(make_feed):
+    st = "trip_id,stop_sequence,location_group_id,arrival_time,departure_time,stop_id\nT1,1,G1,,,\n"
+    found = list(structure.flex_files(make_feed(stop_times=st)))
+    assert len(found) == 1 and "location_group_id" in found[0].message
+    empty = "trip_id,stop_sequence,location_id,stop_id\nT1,1,,S1\n"
+    assert list(structure.flex_files(make_feed(stop_times=empty))) == []

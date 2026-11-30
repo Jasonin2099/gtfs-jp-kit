@@ -21,7 +21,7 @@ Small, self-contained items. Each one should be a single pull request with tests
 - [x] calendar_dates.txt: national holidays not handled when weekday service runs on them (warning when other holidays are handled, else one info; built-in holiday table 2000–2099)
 - [x] feed_info.txt: feed_version without a date (info; the spec recommends ダイヤ改正日 + 管理コード, e.g. `20250401_0003`, not a fixed format)
 - [ ] Fares V2 (任意): minimal referential checks for fare_products / fare_leg_rules
-- [ ] Flex (任意): note that Google 乗換案内 does not accept Flex files (as of 2025-12)
+- [x] Flex (任意): note that Google 乗換案内 does not accept Flex files (as of 2025-12) — info `flex-not-accepted-by-google`
 - [ ] `--select` to run only some rule groups
 - [ ] SARIF output for GitHub code scanning
 - [x] Markdown report output for pull request comments
