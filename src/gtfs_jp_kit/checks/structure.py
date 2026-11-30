@@ -191,3 +191,36 @@ def unneeded_fields(feed: Feed, profile: spec.Profile | str | None = None) -> It
                     field=col,
                     spec="参考3",
                 )
+
+
+#: GTFS-Flex files (§8.2 「Flex 拡張ファイル」, all 任意).
+FLEX_FILES = (
+    "location_groups.txt",
+    "location_group_stops.txt",
+    "locations.geojson",
+    "booking_rules.txt",
+)
+
+
+def flex_files(feed: Feed) -> Iterator[Finding]:
+    """The spec keeps Flex 任意 because Google 乗換案内 does not accept it (end of 2025)."""
+    present = [name for name in FLEX_FILES if feed.has(name)]
+    st = feed["stop_times"]
+    if any(c in st.columns for c in ("location_id", "location_group_id")) and any(
+        row.get("location_id") or row.get("location_group_id") for row in st
+    ):
+        present.append("stop_times.txt location_id / location_group_id")
+    if not present:
+        return
+    names = ", ".join(present)
+    yield Finding(
+        "flex-not-accepted-by-google",
+        "info",
+        f"the feed uses GTFS-Flex ({names}); as of the end of December 2025 Google Maps "
+        "(Google 乗換案内) does not accept datasets that contain Flex, so publish a version "
+        "without it for Google",
+        f"GTFS-Flex（{names}）を含んでいます。2025 年 12 月末現在、Google 乗換案内は Flex を"
+        "含むデータセットを受け付けないため、Google 向けには Flex を除いたデータを用意します",
+        file=present[0].split()[0],
+        spec="§8.2",
+    )

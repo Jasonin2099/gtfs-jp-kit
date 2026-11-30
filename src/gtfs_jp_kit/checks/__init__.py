@@ -25,6 +25,7 @@ CHECKS: list[Check] = [
     structure.required_fields,
     structure.recommended_fields,
     structure.unneeded_fields,
+    structure.flex_files,
     values.feed_info,
     values.agency,
     values.attributions,
