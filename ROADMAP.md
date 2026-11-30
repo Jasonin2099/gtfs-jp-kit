@@ -18,7 +18,7 @@ Small, self-contained items. Each one should be a single pull request with tests
 - [x] trips.txt: jp_trip_desc_symbol set without jp_trip_desc
 - [x] fare_attributes.txt: payment_method / transfers enum values (also transfer_duration, ic_price)
 - [x] fare_rules.txt: references to unknown fare_id / route_id / zone
-- [ ] calendar_dates.txt: national holidays not handled when weekday service runs on them
+- [x] calendar_dates.txt: national holidays not handled when weekday service runs on them (warning when other holidays are handled, else one info; built-in holiday table 2000–2099)
 - [x] feed_info.txt: feed_version without a date (info; the spec recommends ダイヤ改正日 + 管理コード, e.g. `20250401_0003`, not a fixed format)
 - [ ] Fares V2 (任意): minimal referential checks for fare_products / fare_leg_rules
 - [ ] Flex (任意): note that Google 乗換案内 does not accept Flex files (as of 2025-12)

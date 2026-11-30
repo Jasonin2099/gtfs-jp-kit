@@ -15,7 +15,7 @@ from typing import Callable
 from .. import spec
 from ..feed import Feed
 from ..findings import SEVERITIES, Finding
-from . import legacy, references, structure, translations, values
+from . import legacy, references, service_days, structure, translations, values
 
 Check = Callable[[Feed], Iterable[Finding]]
 
@@ -40,6 +40,7 @@ CHECKS: list[Check] = [
     references.stop_coordinates,
     references.fare_rules,
     references.trip_symbols,
+    service_days.holidays,
     legacy.presence,
     legacy.references,
 ]
