@@ -86,6 +86,31 @@ same in both profiles.
 | `fare-rule-reference` | error | fare_rules.txt refers to an unknown fare_id, route_id or zone |
 | `trip-symbol-without-desc` | warning | jp_trip_desc_symbol is set but jp_trip_desc does not explain it |
 
+## Service days (calendar_dates.txt)
+
+The spec makes calendar_dates.txt 必須 when there is a timetable for 祝日,
+お盆 or 年末年始, says the exception dates (祝日 etc.) must be updated every
+year, and lists forgetting 「calendar_dates.txt の祝日等の設定」 as a thing to
+check when a feed is extended (calendar_dates.txt 必須の条件; calendar.txt 補足;
+feed_info.txt 補足 2, 例 3).
+Holidays come from `gtfs_jp_kit.holidays` (2000–2099, 振替休日 and 国民の休日
+included, the 2019–2021 special laws too; checked against the Cabinet Office
+list up to 2027). 春分の日 / 秋分の日 after the last announced year use the usual
+approximation and are not official.
+
+Only national holidays on Monday–Friday and only "weekday" services (a
+calendar.txt pattern with weekdays but no Sunday) are looked at. A holiday
+counts as handled when none of those services runs on it, or when
+calendar_dates.txt has any row for that date. Saturdays are not checked, since
+operators differ on whether a Saturday holiday uses the 土曜 or 日祝 timetable;
+some operators run the weekday timetable on holidays on purpose, hence the
+info level when no holiday is handled at all.
+
+| Code | Severity | Rule |
+|---|---|---|
+| `holiday-not-in-calendar-dates` | warning | a weekday national holiday on which weekday services run as usual and calendar_dates.txt has no row, while other holidays in the same feed are handled (typically a missed 振替休日 or 国民の休日, or holidays not updated for the next year) |
+| `holidays-run-weekday-service` | info | weekday services run on every weekday national holiday in the service period (one finding listing the first dates); fine only if the operator really runs the weekday timetable on holidays |
+
 ## translations.txt
 
 | Code | Severity | Rule |

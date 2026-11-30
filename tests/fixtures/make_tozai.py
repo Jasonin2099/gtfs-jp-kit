@@ -214,16 +214,14 @@ def main() -> None:
             ["SU", "0", "0", "0", "0", "0", "0", "1", "20261001", "20270331"],
         ],
     )
-    # 2026-11-03 (Tue) and 2026-11-23 (Mon) are national holidays: run the Sunday timetable.
+    # National holidays on weekdays in the period run the Sunday timetable
+    # (2027-03-22 is the 振替休日 for 春分の日 on Sunday 2027-03-21).
+    holidays = ["20261012", "20261103", "20261123", "20270101", "20270111", "20270211"]
+    holidays += ["20270223", "20270322"]
     write(
         "calendar_dates",
         ["service_id", "date", "exception_type"],
-        [
-            ["WD", "20261103", "2"],
-            ["SU", "20261103", "1"],
-            ["WD", "20261123", "2"],
-            ["SU", "20261123", "1"],
-        ],
+        [row for d in holidays for row in (["WD", d, "2"], ["SU", d, "1"])],
     )
     trips, stop_times, tr = [], [], []
     for (route, direction, service), times in DEPARTURES.items():

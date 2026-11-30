@@ -8,8 +8,8 @@ Python with no dependencies.
 - **`gtfs-jp check`** checks the rules that the Japanese national profile
   ([GTFS-JP v4](https://www.mlit.go.jp/commmmons/document/007/), MLIT, March 2026)
   adds on top of GTFS: required files and fields, `ja-Hrkt` readings in
-  translations.txt, 法人番号 agency IDs, `Asia/Tokyo`, yen fares, and the
-  former v3 extension files. Messages in English or Japanese, text or JSON.
+  translations.txt, 法人番号 agency IDs, `Asia/Tokyo`, yen fares, national
+  holidays missing from calendar_dates.txt, and the former v3 extension files. Messages in English or Japanese, text or JSON.
 - **`gtfs-jp timetable stop`** prints a stop timetable the way it is posted at
   a Japanese bus stop: one row per hour, minutes per day type
   (平日 / 土曜 / 日曜・祝日), marks for other destinations and
@@ -121,7 +121,7 @@ gtfs-jp-kit は、GTFS データを「標準的なバス情報フォーマット
 依存ライブラリはありません。
 
 - `gtfs-jp check`：GTFS-JP 独自の必須ファイル・必須項目、読み仮名（ja-Hrkt）、
-  法人番号の検査用数字、`Asia/Tokyo`、円単位の運賃、第 3 版拡張ファイル
+  法人番号の検査用数字、`Asia/Tokyo`、円単位の運賃、calendar_dates.txt の祝日設定漏れ、第 3 版拡張ファイル
   （agency_jp.txt など）の参照整合性を確認します。`--lang ja` で日本語表示。
   第 3 版向けに作ったデータは `--profile v3` で第 3 版の必須・任意の区分で確認できます。
 - `gtfs-jp timetable stop`：時ごとの行 × 平日・土曜・日曜祝日の列で停留所時刻表を
