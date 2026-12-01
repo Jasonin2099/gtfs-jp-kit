@@ -19,6 +19,13 @@ def test_missing_required_files(make_feed):
     }
 
 
+def test_required_file_with_only_a_header(make_feed):
+    feed = make_feed(fare_attributes="fare_id,price,currency_type,payment_method,transfers\n")
+    found = [f for f in structure.required_files(feed) if f.code == "missing-required-file"]
+    assert [f.file for f in found] == ["fare_attributes.txt"]
+    assert "no rows" in found[0].message
+
+
 def test_calendar_needs_one_of_two(make_feed):
     assert "missing-calendar" not in codes(structure.required_files(make_feed(calendar=None)))
     feed = make_feed(calendar=None, calendar_dates=None)
