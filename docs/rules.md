@@ -68,6 +68,7 @@ same in both profiles.
 | `phone-no-hyphen` | info | a valid phone number written as digits only; §4.13 asks for half-width digits with hyphens (`03-5253-8111`). Not auto-fixed, since the hyphen positions depend on the area code |
 | `bad-url` | error | agency_url, agency_fare_url, feed_publisher_url and feed_contact_url are http(s) URLs with a host (no missing scheme, spaces or full-width ASCII) |
 | `route-text-color-missing` | error | route_text_color is set whenever route_color is set |
+| `route-text-color-without-color` | error | route_text_color is empty whenever route_color is empty |
 | `bad-color` | error | colors are 6 hex digits without `#` |
 | `route-color-contrast` | warning | route_color / route_text_color contrast is below 3:1 |
 | `fare-currency` | warning | currency_type is `JPY` |
