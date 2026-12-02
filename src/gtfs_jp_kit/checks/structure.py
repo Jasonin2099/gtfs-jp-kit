@@ -13,6 +13,35 @@ from ..findings import Finding
 MAX_ROWS = 20
 
 
+def encoding(feed: Feed) -> Iterator[Finding]:
+    """Every .txt file is UTF-8 (§3.3 「文字コードは UTF-8 とすること」)."""
+    for name in feed.file_names:
+        if not name.endswith(".txt"):
+            continue
+        kind, line = feed.encoding(name)
+        if kind == "cp932":
+            yield Finding(
+                "not-utf8",
+                "error",
+                f"{name} is saved as Shift_JIS (cp932), not UTF-8; save it as UTF-8 without BOM",
+                f"{name} の文字コードが Shift_JIS（cp932）です。UTF-8（BOM なし）で保存します",
+                file=name,
+                spec="§3.3",
+            )
+        elif kind == "invalid":
+            yield Finding(
+                "not-utf8",
+                "error",
+                f"{name} is not valid UTF-8 (first invalid byte on line {line}); "
+                "check the export and save it as UTF-8 without BOM",
+                f"{name} に UTF-8 として読めないバイトがあります（{line} 行目が最初）。"
+                "書き出し方法を確認し、UTF-8（BOM なし）で保存します",
+                file=name,
+                line=line,
+                spec="§3.3",
+            )
+
+
 def required_files(feed: Feed, profile: spec.Profile | str | None = None) -> Iterator[Finding]:
     prof = spec.get_profile(profile)
     for name in prof.required_files:
