@@ -25,8 +25,9 @@ def required_files(feed: Feed, profile: spec.Profile | str | None = None) -> Ite
                 file=name,
                 spec="§8.2",
             )
-        elif len(feed[name]) == 0:
+        elif len(feed[name]) == 0 and name != "feed_info.txt":
             # A header without rows defines nothing, just like a missing file.
+            # feed_info.txt is left to feed-info-rows, which already reports it.
             yield Finding(
                 "missing-required-file",
                 "error",

@@ -26,6 +26,15 @@ def test_required_file_with_only_a_header(make_feed):
     assert "no rows" in found[0].message
 
 
+def test_header_only_feed_info_is_reported_once(make_feed):
+    feed = make_feed(
+        feed_info="feed_publisher_name,feed_publisher_url,feed_lang,feed_start_date,feed_end_date,feed_version\n"
+    )
+    found = [f for f in structure.required_files(feed) if f.code == "missing-required-file"]
+    assert found == []
+    assert "feed-info-rows" in {f.code for f in run_checks(feed)}
+
+
 def test_calendar_needs_one_of_two(make_feed):
     assert "missing-calendar" not in codes(structure.required_files(make_feed(calendar=None)))
     feed = make_feed(calendar=None, calendar_dates=None)

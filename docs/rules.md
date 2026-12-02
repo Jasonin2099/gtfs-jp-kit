@@ -37,7 +37,7 @@ same in both profiles.
 
 | Code | Severity | Rule |
 |---|---|---|
-| `missing-required-file` | error | feed_info, agency, stops, routes, trips, stop_times, fare_attributes and translations are 必須 (§8.2); a file with only its header row counts as missing (e.g. fare_attributes.txt, which §8.2 asks for even when every service is free) |
+| `missing-required-file` | error | feed_info, agency, stops, routes, trips, stop_times, fare_attributes and translations are 必須 (§8.2); a file with only its header row counts as missing (e.g. fare_attributes.txt, which §8.2 asks for even when every service is free); a header-only feed_info.txt is left to `feed-info-rows` |
 | `missing-calendar` | error | calendar.txt or calendar_dates.txt must exist |
 | `missing-recommended-file` | info | attributions.txt and transfers.txt are 推奨 |
 | `missing-fare-rules` | error | fare_rules.txt is required unless there is a single flat fare |
