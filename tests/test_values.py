@@ -83,6 +83,18 @@ def test_route_colors(make_feed):
     ]
 
 
+def test_route_text_color_without_color(make_feed):
+    routes = (
+        "route_id,agency_id,route_short_name,route_long_name,route_type,route_color,route_text_color\n"
+        "R1,A,1,線,3,,FFFFFF\n"
+        "R2,A,2,線,3,,\n"
+    )
+    found = [f for f in values.routes(make_feed(routes=routes)) if f.severity == "error"]
+    assert [(f.code, f.line, f.field) for f in found] == [
+        ("route-text-color-without-color", 2, "route_text_color")
+    ]
+
+
 def test_fares(make_feed):
     fares = "fare_id,price,currency_type,payment_method,transfers\nA,210.5,JPY,0,0\nB,2,USD,0,0\n"
     rules = "fare_id,origin_id,destination_id\nA,Z9,Z8\n"

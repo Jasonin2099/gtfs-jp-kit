@@ -358,6 +358,17 @@ def routes(feed: Feed) -> Iterator[Finding]:
                 field="route_text_color",
                 spec="routes.txt",
             )
+        elif text and not color:
+            yield Finding(
+                "route-text-color-without-color",
+                "error",
+                "route_text_color must be empty when route_color is empty",
+                "route_color を設定しないときは route_text_color も設定しません",
+                file="routes.txt",
+                line=line,
+                field="route_text_color",
+                spec="routes.txt",
+            )
         for col, val in (("route_color", color), ("route_text_color", text)):
             if val and not _HEX.match(val):
                 yield Finding(
