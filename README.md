@@ -44,7 +44,8 @@ $ gtfs-jp timetable stop feed.zip 東西駅前 --format md --lang ja
 
 ```console
 gtfs-jp check FEED [--profile v4|v3] [--lang en|ja] [--format text|json|markdown]
-                   [--min-severity info|warning|error] [--ignore CODE,CODE] [--strict]
+                   [--select GROUP,GROUP] [--min-severity info|warning|error]
+                   [--ignore CODE,CODE] [--strict]
 gtfs-jp info FEED [--lang en|ja] [--format text|json]
 gtfs-jp timetable stop FEED STOP [--date YYYYMMDD | --days weekday,saturday,sunday]
                                  [--route ROUTE_ID] [--format text|md|csv|html] [--lang en|ja]
@@ -75,7 +76,10 @@ In GitHub Actions, the Markdown report can go straight into the job summary:
 ```
 
 Every check code is listed in [docs/rules.md](docs/rules.md) with the part of
-the specification it comes from.
+the specification it comes from. The checks are in six groups (`structure`,
+`values`, `references`, `service-days`, `translations`, `legacy`, the sections
+of that page); `--select translations` runs only the readings and English
+names checks, for example while those are being fixed.
 
 From Python:
 
@@ -124,6 +128,8 @@ gtfs-jp-kit は、GTFS データを「標準的なバス情報フォーマット
   法人番号の検査用数字、`Asia/Tokyo`、円単位の運賃、calendar_dates.txt の祝日設定漏れ、第 3 版拡張ファイル
   （agency_jp.txt など）の参照整合性を確認します。`--lang ja` で日本語表示。
   第 3 版向けに作ったデータは `--profile v3` で第 3 版の必須・任意の区分で確認できます。
+  `--select translations` のように、チェックのグループ（`structure`・`values`・
+  `references`・`service-days`・`translations`・`legacy`）を絞って実行できます。
 - `gtfs-jp timetable stop`：時ごとの行 × 平日・土曜・日曜祝日の列で停留所時刻表を
   作ります。行先違いと `jp_trip_desc_symbol` は記号と凡例で示します。
   テキスト・Markdown・CSV・印刷向け HTML に対応。

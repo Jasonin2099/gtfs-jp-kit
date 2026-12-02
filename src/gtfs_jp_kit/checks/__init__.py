@@ -4,6 +4,10 @@ Each check is a function ``(feed) -> Iterable[Finding]`` registered in
 :data:`CHECKS`. Checks whose result depends on the spec version also take a
 ``profile`` argument (see :mod:`gtfs_jp_kit.spec`). :func:`run_checks` runs
 them all and sorts the result.
+
+Checks are grouped by the module they live in (:data:`GROUPS`, the same
+sections as docs/rules.md); :func:`select_checks` picks some groups, e.g. for
+``gtfs-jp check --select``.
 """
 
 from __future__ import annotations
@@ -47,6 +51,33 @@ CHECKS: list[Check] = [
 ]
 
 
+def _group(check: Check) -> str:
+    return check.__module__.rsplit(".", 1)[-1].replace("_", "-")
+
+
+#: Rule groups in docs/rules.md order.
+GROUPS: tuple[str, ...] = (
+    "structure",
+    "values",
+    "references",
+    "service-days",
+    "translations",
+    "legacy",
+)
+
+
+def select_checks(groups: Iterable[str]) -> list[Check]:
+    """The checks that belong to ``groups`` (names from :data:`GROUPS`), in run order.
+
+    Raises ``ValueError`` for an unknown group name.
+    """
+    wanted = set(groups)
+    unknown = sorted(wanted - set(GROUPS))
+    if unknown:
+        raise ValueError(f"unknown rule group: {', '.join(unknown)} (use {', '.join(GROUPS)})")
+    return [c for c in CHECKS if _group(c) in wanted]
+
+
 def run_checks(
     feed: Feed,
     checks: Iterable[Check] | None = None,
@@ -55,7 +86,7 @@ def run_checks(
     """Run the checks against ``feed`` with the ``"v4"`` (default) or ``"v3"`` profile."""
     prof = spec.get_profile(profile)
     found: list[Finding] = []
-    for check in checks or CHECKS:
+    for check in CHECKS if checks is None else checks:
         if "profile" in signature(check).parameters:
             found.extend(check(feed, prof))
         else:
@@ -65,4 +96,4 @@ def run_checks(
     return found
 
 
-__all__ = ["CHECKS", "run_checks", "Finding"]
+__all__ = ["CHECKS", "GROUPS", "Finding", "run_checks", "select_checks"]
