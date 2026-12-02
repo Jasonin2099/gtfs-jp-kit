@@ -8,7 +8,7 @@ import sys
 
 from . import __version__, html, render
 from .calendar import DAY_TYPES, parse_date
-from .checks import run_checks
+from .checks import GROUPS, run_checks, select_checks
 from .diff import feed_diff, render_feed_diff, render_stop_diff, stop_diff
 from .feed import load_feed
 from .findings import markdown_report, summarize
@@ -19,8 +19,19 @@ from .timetable import stop_timetable
 
 
 def _cmd_check(args: argparse.Namespace) -> int:
+    checks = None
+    if args.select:
+        names = [g.strip() for g in args.select.split(",") if g.strip()]
+        try:
+            checks = select_checks(names)
+        except ValueError as e:
+            print(e, file=sys.stderr)
+            return 2
+        if not checks:
+            print(f"--select needs at least one group ({', '.join(GROUPS)})", file=sys.stderr)
+            return 2
     feed = load_feed(args.feed)
-    findings = run_checks(feed, profile=args.profile)
+    findings = run_checks(feed, checks, profile=args.profile)
     if args.ignore:
         ignored = set(args.ignore.split(","))
         findings = [f for f in findings if f.code not in ignored]
@@ -167,6 +178,12 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--lang", choices=["en", "ja"], default="en", help="message language")
     c.add_argument(
         "--min-severity", choices=["info", "warning", "error"], default="info", dest="min_severity"
+    )
+    c.add_argument(
+        "--select",
+        default="",
+        metavar="GROUP,GROUP",
+        help=f"only run these rule groups (default: all): {', '.join(GROUPS)}",
     )
     c.add_argument("--ignore", default="", help="comma-separated finding codes to drop")
     c.add_argument("--strict", action="store_true", help="exit 1 on warnings too")

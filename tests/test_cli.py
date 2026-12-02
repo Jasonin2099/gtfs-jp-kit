@@ -54,3 +54,21 @@ def test_check_markdown(tmp_path, capsys):
     assert out.startswith("### GTFS-JP チェック結果")
     assert "| 重要度 | コード | 場所 | 内容 |" in out
     assert "| error | `missing-required-file` | stops.txt |" in out
+
+
+def test_check_select(tmp_path, capsys):
+    (tmp_path / "agency.txt").write_text("agency_id,agency_name\nA,バス\n", encoding="utf-8")
+    # Missing files are a "structure" finding; "values" alone does not see them.
+    assert main(["check", str(tmp_path), "--select", "values", "--format", "json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert all(f["code"] != "missing-required-file" for f in data["findings"])
+    args = ["check", str(tmp_path), "--select", "structure, values", "--format", "json"]
+    assert main(args) == 1
+    data = json.loads(capsys.readouterr().out)
+    assert any(f["code"] == "missing-required-file" for f in data["findings"])
+
+
+def test_check_select_unknown_group(capsys):
+    assert main(["check", str(FIXTURE), "--select", "values,fares"]) == 2
+    assert "unknown rule group: fares" in capsys.readouterr().err
+    assert main(["check", str(FIXTURE), "--select", ","]) == 2

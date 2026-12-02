@@ -10,6 +10,10 @@ for plain GTFS validity.
 Severity: **error** = breaks a 必須 / 禁止 rule; **warning** = very likely wrong
 or against a [JP] value rule; **info** = 推奨 items and notes.
 
+Each section below is one rule group. `gtfs-jp check --select values,translations`
+runs only those groups (default: all); `--ignore CODE` drops single codes.
+各セクションが 1 つのグループです。`--select` で実行するグループを指定できます（既定は全部）。
+
 ## Profiles
 
 `--profile v4` (default) uses the tables above. `--profile v3` uses the
@@ -35,6 +39,8 @@ same in both profiles.
 
 ## Files and fields (structure)
 
+Group / グループ: `structure` (`--select structure`)
+
 | Code | Severity | Rule |
 |---|---|---|
 | `missing-required-file` | error | feed_info, agency, stops, routes, trips, stop_times, fare_attributes and translations are 必須 (§8.2) |
@@ -51,6 +57,8 @@ same in both profiles.
 | `flex-not-accepted-by-google` | info | the feed contains GTFS-Flex (location_groups.txt, location_group_stops.txt, locations.geojson, booking_rules.txt, or stop_times.txt rows with location_id / location_group_id). The spec keeps Flex 任意 because, as of the end of December 2025, Google 乗換案内 does not accept datasets that contain it (§8.2 「Flex 拡張」). Flex itself is not validated; use the MobilityData validator for that |
 
 ## Values ([JP] rules)
+
+Group / グループ: `values` (`--select values`)
 
 | Code | Severity | Rule |
 |---|---|---|
@@ -80,6 +88,8 @@ same in both profiles.
 
 ## References
 
+Group / グループ: `references` (`--select references`)
+
 | Code | Severity | Rule |
 |---|---|---|
 | `attribution-role` | error | each attributions.txt row has is_producer, is_operator or is_authority = 1 (条件付必須) |
@@ -88,6 +98,8 @@ same in both profiles.
 | `trip-symbol-without-desc` | warning | jp_trip_desc_symbol is set but jp_trip_desc does not explain it |
 
 ## Service days (calendar_dates.txt)
+
+Group / グループ: `service-days` (`--select service-days`)
 
 The spec makes calendar_dates.txt 必須 when there is a timetable for 祝日,
 お盆 or 年末年始, says the exception dates (祝日 etc.) must be updated every
@@ -114,6 +126,8 @@ info level when no holiday is handled at all.
 
 ## translations.txt
 
+Group / グループ: `translations` (`--select translations`)
+
 | Code | Severity | Rule |
 |---|---|---|
 | `translations-old-format` | error | the first-edition `trans_id` format is used |
@@ -132,6 +146,8 @@ info level when no holiday is handled at all.
 | `english-missing` | info | names without an English (`en`) translation, which is 推奨 |
 
 ## GTFS-JP v3 / first-edition files (参考1)
+
+Group / グループ: `legacy` (`--select legacy`)
 
 | Code | Severity | Rule |
 |---|---|---|
