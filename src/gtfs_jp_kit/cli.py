@@ -15,6 +15,7 @@ from .findings import markdown_report, summarize
 from .info import render as render_info
 from .info import summary
 from .route_timetable import route_timetable
+from .sarif import sarif_report
 from .timetable import stop_timetable
 
 
@@ -51,6 +52,11 @@ def _cmd_check(args: argparse.Namespace) -> int:
             sys.stdout,
             ensure_ascii=False,
             indent=2,
+        )
+        sys.stdout.write("\n")
+    elif args.format == "sarif":
+        json.dump(
+            sarif_report(findings, args.feed, args.lang), sys.stdout, ensure_ascii=False, indent=2
         )
         sys.stdout.write("\n")
     elif args.format == "markdown":
@@ -174,7 +180,7 @@ def build_parser() -> argparse.ArgumentParser:
         default="v4",
         help="spec version for required/recommended files and fields (default: v4)",
     )
-    c.add_argument("--format", choices=["text", "json", "markdown"], default="text")
+    c.add_argument("--format", choices=["text", "json", "markdown", "sarif"], default="text")
     c.add_argument("--lang", choices=["en", "ja"], default="en", help="message language")
     c.add_argument(
         "--min-severity", choices=["info", "warning", "error"], default="info", dest="min_severity"

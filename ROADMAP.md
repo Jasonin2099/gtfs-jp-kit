@@ -23,7 +23,7 @@ Small, self-contained items. Each one should be a single pull request with tests
 - [ ] Fares V2 (任意): minimal referential checks for fare_products / fare_leg_rules
 - [x] Flex (任意): note that Google 乗換案内 does not accept Flex files (as of 2025-12) — info `flex-not-accepted-by-google`
 - [x] `--select` to run only some rule groups (the six sections of docs/rules.md)
-- [ ] SARIF output for GitHub code scanning
+- [x] SARIF output for GitHub code scanning (`--format sarif`; checked against the SARIF 2.1.0 schema)
 - [x] Markdown report output for pull request comments
 
 ## Timetables

@@ -43,7 +43,7 @@ $ gtfs-jp timetable stop feed.zip 東西駅前 --format md --lang ja
 ## Usage
 
 ```console
-gtfs-jp check FEED [--profile v4|v3] [--lang en|ja] [--format text|json|markdown]
+gtfs-jp check FEED [--profile v4|v3] [--lang en|ja] [--format text|json|markdown|sarif]
                    [--select GROUP,GROUP] [--min-severity info|warning|error]
                    [--ignore CODE,CODE] [--strict]
 gtfs-jp info FEED [--lang en|ja] [--format text|json]
@@ -74,6 +74,22 @@ In GitHub Actions, the Markdown report can go straight into the job summary:
 - run: pip install git+https://github.com/Jasonin2099/gtfs-jp-kit
 - run: gtfs-jp check gtfs/ --lang ja --format markdown >> "$GITHUB_STEP_SUMMARY"
 ```
+
+or into GitHub code scanning as SARIF, so findings show up as annotations on
+the feed files (`security-events: write` permission needed):
+
+```yaml
+- run: gtfs-jp check gtfs/ --format sarif > gtfs-jp.sarif || true
+- uses: github/codeql-action/upload-sarif@v4
+  with:
+    sarif_file: gtfs-jp.sarif
+    category: gtfs-jp
+```
+
+Run it from the repository root with a relative feed path: SARIF locations
+use the path as given (`gtfs/stops.txt`, line numbers from the CSV). Findings
+in a ZIP point at the archive, with the file and line in the message; a
+missing file has no line to point at.
 
 Every check code is listed in [docs/rules.md](docs/rules.md) with the part of
 the specification it comes from. The checks are in six groups (`structure`,
@@ -130,6 +146,7 @@ gtfs-jp-kit は、GTFS データを「標準的なバス情報フォーマット
   第 3 版向けに作ったデータは `--profile v3` で第 3 版の必須・任意の区分で確認できます。
   `--select translations` のように、チェックのグループ（`structure`・`values`・
   `references`・`service-days`・`translations`・`legacy`）を絞って実行できます。
+  `--format sarif` で GitHub のコードスキャンに渡せば、指摘がフィードのファイルの該当行に表示されます。
 - `gtfs-jp timetable stop`：時ごとの行 × 平日・土曜・日曜祝日の列で停留所時刻表を
   作ります。行先違いと `jp_trip_desc_symbol` は記号と凡例で示します。
   テキスト・Markdown・CSV・印刷向け HTML に対応。
