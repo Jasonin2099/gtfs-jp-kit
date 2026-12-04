@@ -91,3 +91,44 @@ def test_flex_stop_times_columns(make_feed):
     assert len(found) == 1 and "location_group_id" in found[0].message
     empty = "trip_id,stop_sequence,location_id,stop_id\nT1,1,,S1\n"
     assert list(structure.flex_files(make_feed(stop_times=empty))) == []
+
+
+def test_encoding(make_feed):
+    assert codes(structure.encoding(make_feed())) == []
+
+    sjis = make_feed()
+    sjis._raw["stops.txt"] = "stop_id,stop_name,stop_lat,stop_lon\nS1,市役所前,35,139\n".encode(
+        "cp932"
+    )
+    found = list(structure.encoding(sjis))
+    assert [(f.code, f.file, f.line) for f in found] == [("not-utf8", "stops.txt", 0)]
+    assert "Shift_JIS" in found[0].message
+    assert sjis["stops"].rows[0]["stop_name"] == "市役所前"
+
+    broken = make_feed()
+    broken._raw["stops.txt"] = (
+        "stop_id,stop_name,stop_lat,stop_lon\nS1,市役所前,35,139\n".encode()
+        + b"S2,\xff\xfe,35,139\n"
+    )
+    found = list(structure.encoding(broken))
+    assert [(f.code, f.file, f.line) for f in found] == [("not-utf8", "stops.txt", 3)]
+    # The valid rows keep their text instead of being read as cp932.
+    assert broken["stops"].rows[0]["stop_name"] == "市役所前"
+
+
+def test_encoding_utf8_that_also_decodes_as_cp932(make_feed):
+    # Much UTF-8 Japanese is also valid cp932; one bad byte must not turn the
+    # whole file into mojibake or be reported as Shift_JIS.
+    feed = make_feed()
+    raw = feed._raw["agency.txt"]
+    feed._raw["agency.txt"] = raw + b"\xff\n"
+    found = list(structure.encoding(feed))
+    assert [(f.code, f.file) for f in found] == [("not-utf8", "agency.txt")]
+    assert "invalid" in found[0].message
+    assert feed["agency"].rows[0]["agency_name"] == raw.decode().splitlines()[1].split(",")[1]
+
+
+def test_encoding_line_with_bom():
+    from gtfs_jp_kit.feed import detect_encoding
+
+    assert detect_encoding(b"\xef\xbb\xbfa,b\r\nc,d\r\n\xff") == ("invalid", 3)

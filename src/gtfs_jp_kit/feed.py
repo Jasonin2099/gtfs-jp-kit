@@ -41,13 +41,46 @@ class Table:
         return {r.get(key, ""): r for r in self.rows}
 
 
-def _decode(raw: bytes) -> str:
-    # GTFS must be UTF-8; many Japanese feeds add a BOM. Fall back to cp932 so
-    # that a mis-encoded feed can still be loaded and reported by the checks.
+def detect_encoding(raw: bytes) -> tuple[str, int]:
+    r"""How a file is encoded: ``("utf-8", 0)``, ``("cp932", 0)`` or ``("invalid", line)``.
+
+    GTFS-JP requires UTF-8 (§3.3). A file saved as Shift_JIS has its first
+    non-ASCII byte where UTF-8 fails, and decodes cleanly as cp932. A file
+    with valid UTF-8 text before the first invalid byte is UTF-8 with
+    invalid bytes, even when it happens to decode as cp932 too (much
+    UTF-8 Japanese does); ``line`` is the line of the first invalid byte.
+
+    >>> detect_encoding("駅".encode())
+    ('utf-8', 0)
+    >>> detect_encoding("駅".encode("cp932"))
+    ('cp932', 0)
+    >>> detect_encoding("a\n".encode() + "駅".encode() + b"\xff\xfe")
+    ('invalid', 2)
+    """
     try:
-        return raw.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        return raw.decode("cp932", errors="replace")
+        raw.decode("utf-8-sig")
+        return "utf-8", 0
+    except UnicodeDecodeError as e:
+        # utf-8-sig counts from after a BOM; count from the start of the file.
+        first_bad = e.start + (3 if raw.startswith(b"\xef\xbb\xbf") else 0)
+    if raw[:first_bad].isascii():
+        try:
+            raw.decode("cp932")
+            return "cp932", 0
+        except UnicodeDecodeError:
+            pass
+    return "invalid", raw[:first_bad].count(b"\n") + 1
+
+
+def _decode(raw: bytes) -> str:
+    # GTFS must be UTF-8; many Japanese feeds add a BOM. A file saved as
+    # Shift_JIS is read as cp932, so the checks can still report on it; a
+    # UTF-8 file with a few invalid bytes keeps its valid text. Both are
+    # reported by checks.structure.encoding.
+    encoding, _ = detect_encoding(raw)
+    if encoding == "cp932":
+        return raw.decode("cp932")
+    return raw.decode("utf-8-sig", errors="replace")
 
 
 def parse_table(name: str, raw: bytes) -> Table:
@@ -79,6 +112,7 @@ class Feed:
     def __init__(self, files: dict[str, bytes], source: str = "") -> None:
         self._raw = files
         self._cache: dict[str, Table] = {}
+        self._encodings: dict[str, tuple[str, int]] = {}
         self.source = source
 
     @property
@@ -87,6 +121,13 @@ class Feed:
 
     def has(self, name: str) -> bool:
         return _txt(name) in self._raw
+
+    def encoding(self, name: str) -> tuple[str, int]:
+        """:func:`detect_encoding` of a file in the feed."""
+        fname = _txt(name)
+        if fname not in self._encodings:
+            self._encodings[fname] = detect_encoding(self._raw[fname])
+        return self._encodings[fname]
 
     def get(self, name: str) -> Table | None:
         fname = _txt(name)

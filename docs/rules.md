@@ -43,6 +43,7 @@ Group / グループ: `structure` (`--select structure`)
 
 | Code | Severity | Rule |
 |---|---|---|
+| `not-utf8` | error | every .txt file is UTF-8 (§3.3); says whether it was saved as Shift_JIS (cp932) or has invalid bytes, and the line of the first one |
 | `missing-required-file` | error | feed_info, agency, stops, routes, trips, stop_times, fare_attributes and translations are 必須 (§8.2); a file with only its header row counts as missing (e.g. fare_attributes.txt, which §8.2 asks for even when every service is free); a header-only feed_info.txt is left to `feed-info-rows` |
 | `missing-calendar` | error | calendar.txt or calendar_dates.txt must exist |
 | `missing-recommended-file` | info | attributions.txt and transfers.txt are 推奨 |

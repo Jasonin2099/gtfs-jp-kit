@@ -24,6 +24,7 @@ from . import legacy, references, service_days, structure, translations, values
 Check = Callable[[Feed], Iterable[Finding]]
 
 CHECKS: list[Check] = [
+    structure.encoding,
     structure.required_files,
     structure.conditional_files,
     structure.required_fields,
