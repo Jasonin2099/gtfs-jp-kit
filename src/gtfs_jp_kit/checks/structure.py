@@ -25,6 +25,17 @@ def required_files(feed: Feed, profile: spec.Profile | str | None = None) -> Ite
                 file=name,
                 spec="§8.2",
             )
+        elif len(feed[name]) == 0 and name != "feed_info.txt":
+            # A header without rows defines nothing, just like a missing file.
+            # feed_info.txt is left to feed-info-rows, which already reports it.
+            yield Finding(
+                "missing-required-file",
+                "error",
+                f"{name} is required by GTFS-JP but has no rows",
+                f"{name} は GTFS-JP で必須のファイルですが、データ行がありません",
+                file=name,
+                spec="§8.2",
+            )
     if not any(feed.has(n) for n in spec.CALENDAR_FILES):
         yield Finding(
             "missing-calendar",
