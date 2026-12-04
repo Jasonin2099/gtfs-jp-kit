@@ -77,12 +77,34 @@ class ServiceCalendar:
             while d <= end:
                 if d.weekday() in days:
                     out.add(d)
+                if d == date.max:  # end_date 99991231: stepping on would overflow
+                    break
                 d += timedelta(days=1)
         return sorted(out - self.removed.get(service_id, set()))
 
+    def bounds(self, service_id: str) -> tuple[date, date] | None:
+        """First and last day ``service_id`` runs, without listing every day.
+
+        The same days as ``dates()``, but it only steps from each end of the
+        weekly range to the nearest running day, so a range up to 9999-12-31
+        neither overflows nor takes long.
+        """
+        removed = self.removed.get(service_id, set())
+        found = [d for d in self.added.get(service_id, ()) if d not in removed]
+        weekly = self.weekly.get(service_id)
+        if weekly and weekly[0]:
+            days, start, end = weekly
+            if start <= end:
+                first = _nearest_running_day(start, end, days, removed, 1)
+                if first is not None:
+                    found += [first, _nearest_running_day(end, start, days, removed, -1)]
+        return (min(found), max(found)) if found else None
+
     def period(self) -> tuple[date, date] | None:
-        all_dates = [d for s in self.service_ids for d in self.dates(s)]
-        return (min(all_dates), max(all_dates)) if all_dates else None
+        spans = [b for b in (self.bounds(s) for s in self.service_ids) if b is not None]
+        if not spans:
+            return None
+        return min(b[0] for b in spans), max(b[1] for b in spans)
 
     def day_type_services(self, day_type: str) -> set[str]:
         """Services that make up the regular 平日 / 土曜 / 日祝 timetable.
@@ -103,3 +125,19 @@ class ServiceCalendar:
                 if counts and counts.most_common(1)[0][0] == day_type:
                     out.add(sid)
         return out
+
+
+def _nearest_running_day(
+    d: date, stop: date, days: set[int], removed: set[date], step: int
+) -> date | None:
+    """Step from ``d`` towards ``stop`` (inclusive) to the first running day.
+
+    A running day is on one of ``days`` (weekday numbers) and not in ``removed``.
+    """
+    one = timedelta(days=step)
+    while True:
+        if d.weekday() in days and d not in removed:
+            return d
+        if d == stop:
+            return None
+        d += one
