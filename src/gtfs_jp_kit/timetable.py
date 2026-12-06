@@ -136,6 +136,7 @@ class StopTimetable:
     marks: dict[tuple[str, str], str] = field(default_factory=dict)  # (route, headsign) -> mark
     symbols: dict[str, str] = field(default_factory=dict)  # symbol -> description
     wrap_midnight: bool = False  # show 24:30 as 0:30 (the next calendar day)
+    mark_ends: bool = False  # list / highlight the first and last departure (始発 / 最終)
 
     def hour_label(self, hour: int) -> str:
         return str(hour % 24 if self.wrap_midnight else hour)
@@ -156,8 +157,44 @@ class StopTimetable:
                 out.append(f"{mark}{d.minute:02d}")
         return out
 
-    def legend(self, lang: str = "en") -> list[str]:
+    def ends(self, column: str) -> tuple[int, int] | None:
+        """Seconds of the first and last departure (始発 / 最終) in ``column``.
+
+        Departures are ordered on the service day, so a 24:30 trip is the
+        last one even when it is shown as 0:30.
+        """
+        deps = self.departures[column]
+        if not deps:
+            return None
+        return deps[0].seconds, deps[-1].seconds
+
+    def end_kind(self, column: str, d: Departure) -> str:
+        """``"first"``, ``"last"``, ``"first last"`` (only one departure) or ``""``."""
+        ends = self.ends(column)
+        if ends is None:
+            return ""
+        kinds = [k for k, s in zip(("first", "last"), ends) if d.seconds == s]
+        return " ".join(kinds)
+
+    def ends_lines(self, lang: str = "en") -> list[str]:
+        """One line per column with the first and last departure times."""
         lines = []
+        for c in self.columns:
+            ends = self.ends(c)
+            if ends is None:
+                continue
+            first, last = (self._seconds_label(s) for s in ends)
+            if lang == "ja":
+                lines.append(f"{c}：始発 {first}・最終 {last}")
+            else:
+                lines.append(f"{c}: first {first}, last {last}")
+        return lines
+
+    def _seconds_label(self, seconds: int) -> str:
+        return f"{self.hour_label(seconds // 3600).zfill(2)}:{seconds // 60 % 60:02d}"
+
+    def legend(self, lang: str = "en") -> list[str]:
+        lines = self.ends_lines(lang) if self.mark_ends else []
         for (route, headsign), mark in self.marks.items():
             if lang == "ja":
                 label = f"{route} {headsign}行き".strip()
@@ -195,8 +232,13 @@ def stop_timetable(
     routes: set[str] | None = None,
     lang: str = "en",
     wrap_midnight: bool = False,
+    mark_ends: bool = False,
 ) -> StopTimetable:
-    """Build a stop timetable for one date or for the regular day types."""
+    """Build a stop timetable for one date or for the regular day types.
+
+    With ``mark_ends`` the legend starts with the first and last departure
+    (始発 / 最終) of each column, and the HTML output highlights them.
+    """
     stop_ids = resolve_stops(feed, stop)
     if not stop_ids:
         raise KeyError(f"no stop with id or name {stop!r}")
@@ -219,4 +261,5 @@ def stop_timetable(
         marks=_assign_marks(every),
         symbols=dict(sorted(symbols.items())),
         wrap_midnight=wrap_midnight,
+        mark_ends=mark_ends,
     )

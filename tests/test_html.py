@@ -47,3 +47,13 @@ def test_route_html_colors(tozai):
     doc = html.route_html(route_timetable(tozai, "R1", direction="0"), "en", "1E6FB8", "FFFFFF")
     assert "background:#1E6FB8;color:#FFFFFF" in doc
     assert 'title="市民病院 正面玄関まで乗り入れ"' in doc
+
+
+def test_stop_html_mark_ends(tozai):
+    tt = stop_timetable(tozai, "東西駅前", lang="ja", day_types=("weekday",), mark_ends=True)
+    doc = html.stop_html(tt, "ja")
+    classes = [a.get("class") for t, a in parse(doc) if t == "span" and a.get("class")]
+    assert classes == ["first", "last"]
+    assert 'class="first" title="06:40' in doc
+    assert "<li>下線：始発　二重下線：最終</li>" in doc
+    assert 'class="first"' not in html.stop_html(stop_timetable(tozai, "東西駅前"))

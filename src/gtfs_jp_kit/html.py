@@ -18,6 +18,8 @@ th.hour { text-align: right; width: 2.5em; }
 td.min { letter-spacing: .02em; min-width: 8em; }
 td.min span { display: inline-block; margin-right: .6em; }
 td.min b { font-weight: 600; font-size: .75em; margin-right: .05em; }
+td.min span.first, td.min span.last { font-weight: 700; text-decoration: underline; }
+td.min span.last { text-decoration-style: double; }
 td.blank { color: #8888; text-align: center; }
 ul.legend { padding-left: 1.2rem; font-size: .9rem; }
 @media print { body { margin: 0; } thead th { background: none; } }
@@ -52,11 +54,18 @@ def stop_html(tt: StopTimetable, lang: str = "en") -> str:
                     f"{tt.time_label(d)} {d.route_name} {d.headsign}".strip(), quote=True
                 )
                 m = f"<b>{escape(mark)}</b>" if mark else ""
-                spans.append(f'<span title="{title}">{m}{d.minute:02d}</span>')
+                kind = tt.end_kind(c, d) if tt.mark_ends else ""
+                cls = f' class="{kind}"' if kind else ""
+                spans.append(f'<span{cls} title="{title}">{m}{d.minute:02d}</span>')
             parts.append(f'<td class="min">{"".join(spans)}</td>')
         parts.append("</tr>\n")
     parts.append("</tbody>\n</table>\n")
     legend = tt.legend(lang)
+    if tt.mark_ends and legend:
+        legend.insert(
+            len(tt.ends_lines(lang)),
+            "下線：始発　二重下線：最終" if lang == "ja" else "underline: first, double: last",
+        )
     if legend:
         parts.append('<ul class="legend">')
         parts.extend(f"<li>{escape(x)}</li>" for x in legend)
