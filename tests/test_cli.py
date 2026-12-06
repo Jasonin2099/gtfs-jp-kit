@@ -72,3 +72,8 @@ def test_check_select_unknown_group(capsys):
     assert main(["check", str(FIXTURE), "--select", "values,fares"]) == 2
     assert "unknown rule group: fares" in capsys.readouterr().err
     assert main(["check", str(FIXTURE), "--select", ","]) == 2
+
+
+def test_timetable_stop_mark_ends(capsys):
+    assert main(["timetable", "stop", str(FIXTURE), "東西駅前", "--mark-ends"]) == 0
+    assert "Weekdays: first 06:40, last 24:30" in capsys.readouterr().out

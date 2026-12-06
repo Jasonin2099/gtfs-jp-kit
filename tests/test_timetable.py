@@ -60,3 +60,33 @@ def test_wrap_midnight(tozai):
     assert wrapped.time_label(last) == "00:30"
     md = render.stop_markdown(wrapped)
     assert "| 0 | 30 |" in md.splitlines()
+
+
+def test_mark_ends(tozai):
+    tt = stop_timetable(tozai, "東西駅前", lang="ja", mark_ends=True, wrap_midnight=True)
+    weekday = tt.departures["平日"]
+    assert tt.ends("平日") == (weekday[0].seconds, weekday[-1].seconds)
+    assert tt.end_kind("平日", weekday[0]) == "first"
+    assert tt.end_kind("平日", weekday[-1]) == "last"
+    assert tt.end_kind("平日", weekday[1]) == ""
+    legend = tt.legend("ja")
+    # ordered on the service day: the 24:30 trip is the last one, shown as 00:30
+    assert legend[0] == "平日：始発 06:40・最終 00:30"
+    assert legend[1] == "土曜：始発 07:40・最終 17:20"
+    plain = stop_timetable(tozai, "東西駅前", lang="ja")
+    assert not any("始発" in x for x in plain.legend("ja"))
+
+
+def test_mark_ends_single_and_empty(make_feed):
+    stops = (
+        "stop_id,stop_name,stop_lat,stop_lon,location_type\nS1,始点,36,138,0\nS2,終点,36,138,0\n"
+    )
+    times = (
+        "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n"
+        "R1_0_WD_0640,06:40:00,06:40:00,S1,1\nR1_0_WD_0640,06:50:00,06:50:00,S2,2\n"
+    )
+    tt = stop_timetable(make_feed(stops=stops, stop_times=times), "S1", mark_ends=True)
+    only = tt.departures["Weekdays"]
+    assert len(only) == 1 and tt.end_kind("Weekdays", only[0]) == "first last"
+    assert tt.ends("Saturdays") is None
+    assert tt.ends_lines() == ["Weekdays: first 06:40, last 06:40"]

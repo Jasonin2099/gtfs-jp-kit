@@ -49,8 +49,10 @@ gtfs-jp check FEED [--profile v4|v3] [--lang en|ja] [--format text|json|markdown
 gtfs-jp info FEED [--lang en|ja] [--format text|json]
 gtfs-jp timetable stop FEED STOP [--date YYYYMMDD | --days weekday,saturday,sunday]
                                  [--route ROUTE_ID] [--format text|md|csv|html] [--lang en|ja]
+                                 [--wrap-midnight] [--mark-ends]
 gtfs-jp timetable route FEED ROUTE_ID [--direction 0|1] [--date YYYYMMDD | --day weekday]
                                       [--format text|md|csv|html] [--lang en|ja]
+                                      [--wrap-midnight]
 gtfs-jp diff OLD NEW [--stop STOP ...] [--lang en|ja]
 ```
 
@@ -63,6 +65,8 @@ those values too. See [docs/rules.md](docs/rules.md#profiles).
 
 Times after midnight keep GTFS service-day hours (24:30) by default;
 `--wrap-midnight` prints them as 00:30 while keeping them at the end of the day.
+`--mark-ends` adds the first and last departure (始発 / 最終) of each column to
+the legend and underlines them in HTML (a double underline for the last one).
 
 `FEED` is a GTFS zip or a directory. `STOP` is a stop_id, a station
 (its platforms are included) or an exact stop_name. `check` exits with 1 when
@@ -149,7 +153,8 @@ gtfs-jp-kit は、GTFS データを「標準的なバス情報フォーマット
   `--format sarif` で GitHub のコードスキャンに渡せば、指摘がフィードのファイルの該当行に表示されます。
 - `gtfs-jp timetable stop`：時ごとの行 × 平日・土曜・日曜祝日の列で停留所時刻表を
   作ります。行先違いと `jp_trip_desc_symbol` は記号と凡例で示します。
-  テキスト・Markdown・CSV・印刷向け HTML に対応。
+  テキスト・Markdown・CSV・印刷向け HTML に対応。`--mark-ends` で列ごとの始発・最終を
+  凡例に示し、HTML では下線（最終は二重下線）で強調します。
 - `gtfs-jp timetable route`：路線時刻表（停留所 × 便）。
 - `gtfs-jp diff`：ダイヤ改正で停留所の発車時刻がどう変わるか（時刻変更・新設・廃止）、
   停留所名の変更、路線の新設・廃止を表示します。

@@ -105,6 +105,7 @@ def _cmd_timetable_stop(args: argparse.Namespace) -> int:
             routes=set(args.route) if args.route else None,
             lang=args.lang,
             wrap_midnight=args.wrap_midnight,
+            mark_ends=args.mark_ends,
         )
     except KeyError as e:
         print(e.args[0], file=sys.stderr)
@@ -220,6 +221,11 @@ def build_parser() -> argparse.ArgumentParser:
     ts.add_argument("--lang", choices=["en", "ja"], default="en")
     ts.add_argument(
         "--wrap-midnight", action="store_true", help="show 24:30 as 00:30 (next calendar day)"
+    )
+    ts.add_argument(
+        "--mark-ends",
+        action="store_true",
+        help="list the first and last departure (始発 / 最終) per column; underlined in HTML",
     )
     ts.set_defaults(func=_cmd_timetable_stop)
 
