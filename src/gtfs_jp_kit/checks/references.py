@@ -75,6 +75,72 @@ def fare_rules(feed: Feed) -> Iterator[Finding]:
             )
 
 
+_NETWORK = (("routes", "network_id"), ("networks", "network_id"))
+
+#: Fares V2 foreign keys (GTFS Schedule reference, which GTFS-JP v4 adopts for its
+#: 任意 Fares V2 files): ``(file, field, targets)`` where each target is ``(file, field)``
+#: and a value must exist in at least one of them.
+FARES_V2_REFERENCES: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] = (
+    ("fare_products", "rider_category_id", (("rider_categories", "rider_category_id"),)),
+    ("fare_products", "fare_media_id", (("fare_media", "fare_media_id"),)),
+    ("fare_leg_rules", "fare_product_id", (("fare_products", "fare_product_id"),)),
+    ("fare_leg_rules", "network_id", _NETWORK),
+    ("fare_leg_rules", "from_area_id", (("areas", "area_id"),)),
+    ("fare_leg_rules", "to_area_id", (("areas", "area_id"),)),
+    ("fare_leg_rules", "from_timeframe_group_id", (("timeframes", "timeframe_group_id"),)),
+    ("fare_leg_rules", "to_timeframe_group_id", (("timeframes", "timeframe_group_id"),)),
+    ("fare_leg_join_rules", "from_network_id", _NETWORK),
+    ("fare_leg_join_rules", "to_network_id", _NETWORK),
+    ("fare_leg_join_rules", "from_stop_id", (("stops", "stop_id"),)),
+    ("fare_leg_join_rules", "to_stop_id", (("stops", "stop_id"),)),
+    ("fare_transfer_rules", "from_leg_group_id", (("fare_leg_rules", "leg_group_id"),)),
+    ("fare_transfer_rules", "to_leg_group_id", (("fare_leg_rules", "leg_group_id"),)),
+    ("fare_transfer_rules", "fare_product_id", (("fare_products", "fare_product_id"),)),
+    ("timeframes", "service_id", (("calendar", "service_id"), ("calendar_dates", "service_id"))),
+    ("stop_areas", "area_id", (("areas", "area_id"),)),
+    ("stop_areas", "stop_id", (("stops", "stop_id"),)),
+    ("route_networks", "network_id", (("networks", "network_id"),)),
+    ("route_networks", "route_id", (("routes", "route_id"),)),
+)
+
+
+def fares_v2(feed: Feed) -> Iterator[Finding]:
+    """Minimal Fares V2 referential checks: every ID points at a row that exists.
+
+    Only runs on the Fares V2 files that are present, and does not check how the
+    rules match legs (use the MobilityData validator for that).
+    """
+    known: dict[tuple[str, str], set[str]] = {}
+
+    def values_of(name: str, field: str) -> set[str]:
+        if (name, field) not in known:
+            known[name, field] = {r.get(field, "") for r in feed[name]} - {""}
+        return known[name, field]
+
+    for name, field, targets in FARES_V2_REFERENCES:
+        if not feed.has(name):
+            continue
+        where = " or ".join(f"{t}.txt {f}" for t, f in targets)
+        if len(targets) == 1:
+            where_ja = f"{targets[0][0]}.txt の {targets[0][1]} に"
+        else:
+            where_ja = " ".join(f"{t}.txt の {f} にも" for t, f in targets)
+        for line, row in feed[name].with_lines():
+            value = row.get(field, "")
+            if not value or any(value in values_of(t, f) for t, f in targets):
+                continue
+            yield Finding(
+                "fares-v2-reference",
+                "error",
+                f"{field} {value!r} is not defined in {where}",
+                f"{field}「{value}」が {where_ja}ありません",
+                file=f"{name}.txt",
+                line=line,
+                field=field,
+                spec="Fares V2",
+            )
+
+
 def trip_symbols(feed: Feed) -> Iterator[Finding]:
     seen: set[str] = set()
     for line, row in feed["trips"].with_lines():
