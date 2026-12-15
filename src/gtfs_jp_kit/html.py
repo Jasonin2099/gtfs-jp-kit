@@ -23,6 +23,8 @@ td.min span.last { text-decoration-style: double; }
 td.blank { color: #8888; text-align: center; }
 td.mark { text-align: center; }
 ul.legend { padding-left: 1.2rem; font-size: .9rem; }
+section.page + section.page { margin-top: 2rem; }
+@media print { section.page + section.page { break-before: page; margin-top: 0; } }
 @media print { body { margin: 0; } thead th { background: none; } }
 """
 
@@ -74,12 +76,8 @@ def stop_html(tt: StopTimetable, lang: str = "en") -> str:
     return _page(tt.stop_name, "".join(parts), lang)
 
 
-def route_html(rt: RouteTimetable, lang: str = "en", color: str = "", text_color: str = "") -> str:
+def _route_table(rt: RouteTimetable, lang: str, style: str) -> str:
     stop_label = "停留所" if lang == "ja" else "Stop"
-    style = ""
-    if color and text_color:
-        style = f' style="background:#{escape(color)};color:#{escape(text_color)}"'
-    title = f"{rt.route_name} ({rt.title})"
     parts = [f"<h1><span{style}>&nbsp;{escape(rt.route_name)}&nbsp;</span> {escape(rt.title)}</h1>"]
     parts.append(f'\n<table>\n<thead><tr><th scope="col">{stop_label}</th>')
     for t in rt.trips:
@@ -104,4 +102,29 @@ def route_html(rt: RouteTimetable, lang: str = "en", color: str = "", text_color
         parts.append('<ul class="legend">')
         parts.extend(f"<li>{escape(x)}</li>" for x in legend)
         parts.append("</ul>\n")
+    return "".join(parts)
+
+
+def route_html(
+    rt: RouteTimetable | list[RouteTimetable],
+    lang: str = "en",
+    color: str = "",
+    text_color: str = "",
+) -> str:
+    """One route timetable, or several pages (from ``RouteTimetable.pages``).
+
+    Pages go into one document; each page starts on a new sheet when printed.
+    """
+    pages = rt if isinstance(rt, list) else [rt]
+    style = ""
+    if color and text_color:
+        style = f' style="background:#{escape(color)};color:#{escape(text_color)}"'
+    title = f"{pages[0].route_name} ({pages[0].title})" if len(pages) == 1 else pages[0].route_name
+    parts: list[str] = []
+    for page in pages:
+        if len(pages) > 1:
+            parts.append('<section class="page">\n')
+        parts.append(_route_table(page, lang, style))
+        if len(pages) > 1:
+            parts.append("</section>\n")
     return _page(title, "".join(parts), lang)

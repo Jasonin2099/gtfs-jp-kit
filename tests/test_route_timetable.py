@@ -104,3 +104,33 @@ def test_pass_marks_rendered(marks_feed):
     page = html.route_html(rt)
     assert '<td class="mark">レ</td>' in page and '<td class="mark">‖</td>' in page
     assert "<li>レ: passes without stopping</li>" in page
+
+
+def test_pages(tozai):
+    rt = route_timetable(tozai, "R1", direction="0", lang="ja")
+    pages = rt.pages(4)
+    assert [p.title for p in pages] == ["平日 1/3", "平日 2/3", "平日 3/3"]
+    assert [len(p.trips) for p in pages] == [4, 4, 2]
+    assert all(p.stops == rt.stops for p in pages)
+    assert pages[2].row("ST_BYO") == ["22:02", "24:42"]
+    assert rt.pages(10) == [rt]
+    with pytest.raises(ValueError):
+        rt.pages(0)
+
+
+def test_pages_cli(capsys):
+    from conftest import FIXTURE
+
+    from gtfs_jp_kit.cli import main
+
+    args = ["timetable", "route", str(FIXTURE), "R1", "--direction", "0", "--page-size", "4"]
+    assert main([*args, "--format", "md"]) == 0
+    md = capsys.readouterr().out
+    assert md.count("## 1 (") == 3 and "## 1 (Weekdays 3/3)" in md
+    assert main([*args, "--format", "html"]) == 0
+    page = capsys.readouterr().out
+    assert page.count('<section class="page">') == 3 and page.count("<table>") == 3
+    assert "<title>1</title>" in page
+    assert main([*args, "--format", "csv"]) == 0
+    assert len(capsys.readouterr().out.splitlines()[0].split(",")) == 12  # one table
+    assert main([*args[:-1], "0"]) == 2
