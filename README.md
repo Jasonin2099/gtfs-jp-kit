@@ -52,7 +52,7 @@ gtfs-jp timetable stop FEED STOP [--date YYYYMMDD | --days weekday,saturday,sund
                                  [--wrap-midnight] [--mark-ends]
 gtfs-jp timetable route FEED ROUTE_ID [--direction 0|1] [--date YYYYMMDD | --day weekday]
                                       [--format text|md|csv|html] [--lang en|ja]
-                                      [--wrap-midnight] [--no-marks]
+                                      [--wrap-midnight] [--no-marks] [--page-size N]
 gtfs-jp diff OLD NEW [--stop STOP ...] [--lang en|ja]
 ```
 
@@ -74,7 +74,9 @@ trip leaves the stop out while another trip of the table serves it between the
 same two stops. A stop the trip leaves out because it runs another way (a
 branch) is shown as ‖ (does not run via), as in Japanese railway timetables.
 Stops before a trip's first or after its last stop stay empty. `--no-marks`
-leaves all skipped stops empty.
+leaves all skipped stops empty. `--page-size N` splits a long route timetable
+into pages of N trips with every stop on each page (titles get "1/3" etc.; in
+HTML each page starts on a new sheet when printed). CSV output stays one table.
 
 `FEED` is a GTFS zip or a directory. `STOP` is a stop_id, a station
 (its platforms are included) or an exact stop_name. `check` exits with 1 when
@@ -167,6 +169,7 @@ gtfs-jp-kit は、GTFS データを「標準的なバス情報フォーマット
   （stop_times で `pickup_type=1` かつ `drop_off_type=1`、または同じ区間を走る別の便が
   停車する停留所を飛ばしている場合）、別の経路を走って経由しない停留所は「‖」で示します。
   始発前・終着後の停留所は空欄です。`--no-marks` で記号を出さずに空欄にします。
+  `--page-size N` で N 便ごとのページに分けます（各ページに全停留所。HTML は印刷時にページごとに改ページ。CSV は分けません）。
 - `gtfs-jp diff`：ダイヤ改正で停留所の発車時刻がどう変わるか（時刻変更・新設・廃止）、
   停留所名の変更、路線の新設・廃止を表示します。
 

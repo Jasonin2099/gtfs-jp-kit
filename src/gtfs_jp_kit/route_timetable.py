@@ -35,6 +35,32 @@ class RouteTimetable:
         sep = "：" if lang == "ja" else ": "
         return [f"{m}{sep}{names[m]}" for m in (PASS, NOT_VIA) if m in used]
 
+    def pages(self, size: int) -> list[RouteTimetable]:
+        """Split into pages of at most ``size`` trips (all stops on every page).
+
+        The title gets " 1/3" etc. when there is more than one page.
+
+        >>> rt = RouteTimetable("1", "Weekdays", [], [{"trip_id": str(i)} for i in range(5)],
+        ...                     {str(i): {} for i in range(5)})
+        >>> [(p.title, len(p.trips)) for p in rt.pages(2)]
+        [('Weekdays 1/3', 2), ('Weekdays 2/3', 2), ('Weekdays 3/3', 1)]
+        """
+        if size < 1:
+            raise ValueError("page size must be at least 1")
+        chunks = [self.trips[i : i + size] for i in range(0, len(self.trips), size)]
+        if len(chunks) <= 1:
+            return [self]
+        return [
+            RouteTimetable(
+                route_name=self.route_name,
+                title=f"{self.title} {n}/{len(chunks)}",
+                stops=self.stops,
+                trips=chunk,
+                times={t["trip_id"]: self.times[t["trip_id"]] for t in chunk},
+            )
+            for n, chunk in enumerate(chunks, 1)
+        ]
+
 
 def merge_stop_orders(sequences: list[list[str]]) -> list[str]:
     """Merge stop sequences of several trips into one top-to-bottom order.

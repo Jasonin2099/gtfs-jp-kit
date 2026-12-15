@@ -140,19 +140,25 @@ def _cmd_timetable_route(args: argparse.Namespace) -> int:
     except KeyError as e:
         print(e.args[0], file=sys.stderr)
         return 2
+    if args.page_size is not None and args.page_size < 1:
+        print("--page-size must be at least 1", file=sys.stderr)
+        return 2
+    if args.format == "csv":
+        # One machine-readable table; pages are a print layout.
+        sys.stdout.write(render.route_csv(rt))
+        return 0
+    pages = rt.pages(args.page_size) if args.page_size else [rt]
     if args.format == "html":
         route = feed["routes"].index("route_id")[args.route]
         sys.stdout.write(
             html.route_html(
-                rt, args.lang, route.get("route_color", ""), route.get("route_text_color", "")
+                pages, args.lang, route.get("route_color", ""), route.get("route_text_color", "")
             )
         )
     elif args.format == "md":
-        sys.stdout.write(render.route_markdown(rt, args.lang))
-    elif args.format == "csv":
-        sys.stdout.write(render.route_csv(rt))
+        sys.stdout.write("\n".join(render.route_markdown(p, args.lang) for p in pages))
     else:
-        sys.stdout.write(render.route_text(rt, args.lang))
+        sys.stdout.write("\n".join(render.route_text(p, args.lang) for p in pages))
     return 0
 
 
@@ -245,6 +251,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-marks",
         action="store_true",
         help="leave stops a trip passes (レ) or does not run via (‖) empty",
+    )
+    tr.add_argument(
+        "--page-size",
+        type=int,
+        metavar="N",
+        help="split into pages of N trips (text, md, html; csv stays one table)",
     )
     tr.set_defaults(func=_cmd_timetable_route)
     return p
