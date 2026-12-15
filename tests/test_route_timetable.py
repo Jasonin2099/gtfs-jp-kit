@@ -41,3 +41,66 @@ def test_route_renderers(tozai):
 def test_route_wrap_midnight(tozai):
     rt = route_timetable(tozai, "R1", direction="0", wrap_midnight=True)
     assert rt.row("ST_BYO")[-1] == "00:42"
+
+
+MARK_STOPS = "stop_id,stop_name,stop_lat,stop_lon,location_type\n" + "".join(
+    f"{s},{n},36,138,0\n"
+    for s, n in [("A", "駅前"), ("B", "一丁目"), ("C", "二丁目"), ("E", "団地"), ("D", "病院")]
+)
+MARK_TRIPS = "route_id,service_id,trip_id,trip_headsign,direction_id\n" + "".join(
+    f"R1,WD,{t},病院,0\n" for t in ["LOCAL", "EXPRESS", "VIA_E", "SHORT", "TIMED"]
+)
+
+
+def _times(trip: str, start: int, stops: str, no_stop: str = "") -> str:
+    rows = []
+    for i, sid in enumerate(stops, 1):
+        t = f"07:{start + 2 * i:02d}:00"
+        flag = "1" if sid in no_stop else ""
+        rows.append(f"{trip},{t},{t},{sid},{i},{flag},{flag}\n")
+    return "".join(rows)
+
+
+@pytest.fixture
+def marks_feed(make_feed):
+    times = (
+        "trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type,drop_off_type\n"
+        + _times("LOCAL", 0, "ABCD")
+        + _times("EXPRESS", 10, "ACD")  # leaves B out: passes it
+        + _times("VIA_E", 20, "AED")  # another way: never passes B or C
+        + _times("SHORT", 30, "AB")  # short turn: nothing after B
+        + _times("TIMED", 40, "ABCD", no_stop="B")  # B listed, no pickup and no drop-off
+    )
+    return make_feed(stops=MARK_STOPS, trips=MARK_TRIPS, stop_times=times)
+
+
+def test_pass_marks(marks_feed):
+    rt = route_timetable(marks_feed, "R1", lang="ja")
+    assert [s for s, _ in rt.stops] == ["A", "B", "C", "E", "D"]
+    assert [t["trip_id"] for t in rt.trips] == ["LOCAL", "EXPRESS", "VIA_E", "SHORT", "TIMED"]
+    assert rt.row("B") == ["07:04", "レ", "‖", "07:34", "レ"]
+    assert rt.row("C") == ["07:06", "07:14", "‖", "", "07:46"]
+    assert rt.row("E") == ["‖", "‖", "07:24", "", "‖"]
+    assert rt.legend("ja") == ["レ：通過", "‖：この停留所を経由しない"]
+
+
+def test_pass_marks_off(marks_feed):
+    rt = route_timetable(marks_feed, "R1", marks=False)
+    assert rt.row("B") == ["07:04", "", "", "07:34", "07:44"]
+    assert rt.legend() == []
+
+
+def test_pass_marks_rendered(marks_feed):
+    from gtfs_jp_kit import html
+
+    rt = route_timetable(marks_feed, "R1")
+    assert "| 一丁目 | 07:04 | レ | ‖ | 07:34 | レ |" in render.route_markdown(rt)
+    assert render.route_markdown(rt).endswith(
+        "- レ: passes without stopping\n- ‖: does not run via this stop\n"
+    )
+    text = render.route_text(rt).splitlines()
+    assert text[2] == "一丁目  07:04   レ    ‖   07:34   レ "
+    assert text[-2:] == ["レ: passes without stopping", "‖: does not run via this stop"]
+    page = html.route_html(rt)
+    assert '<td class="mark">レ</td>' in page and '<td class="mark">‖</td>' in page
+    assert "<li>レ: passes without stopping</li>" in page

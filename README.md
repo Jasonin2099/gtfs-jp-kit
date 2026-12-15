@@ -52,7 +52,7 @@ gtfs-jp timetable stop FEED STOP [--date YYYYMMDD | --days weekday,saturday,sund
                                  [--wrap-midnight] [--mark-ends]
 gtfs-jp timetable route FEED ROUTE_ID [--direction 0|1] [--date YYYYMMDD | --day weekday]
                                       [--format text|md|csv|html] [--lang en|ja]
-                                      [--wrap-midnight]
+                                      [--wrap-midnight] [--no-marks]
 gtfs-jp diff OLD NEW [--stop STOP ...] [--lang en|ja]
 ```
 
@@ -67,6 +67,14 @@ Times after midnight keep GTFS service-day hours (24:30) by default;
 `--wrap-midnight` prints them as 00:30 while keeping them at the end of the day.
 `--mark-ends` adds the first and last departure (始発 / 最終) of each column to
 the legend and underlines them in HTML (a double underline for the last one).
+
+In a route timetable, a stop that a trip passes without stopping is shown as
+レ: either its stop_times row has `pickup_type=1` and `drop_off_type=1`, or the
+trip leaves the stop out while another trip of the table serves it between the
+same two stops. A stop the trip leaves out because it runs another way (a
+branch) is shown as ‖ (does not run via), as in Japanese railway timetables.
+Stops before a trip's first or after its last stop stay empty. `--no-marks`
+leaves all skipped stops empty.
 
 `FEED` is a GTFS zip or a directory. `STOP` is a stop_id, a station
 (its platforms are included) or an exact stop_name. `check` exits with 1 when
@@ -155,7 +163,10 @@ gtfs-jp-kit は、GTFS データを「標準的なバス情報フォーマット
   作ります。行先違いと `jp_trip_desc_symbol` は記号と凡例で示します。
   テキスト・Markdown・CSV・印刷向け HTML に対応。`--mark-ends` で列ごとの始発・最終を
   凡例に示し、HTML では下線（最終は二重下線）で強調します。
-- `gtfs-jp timetable route`：路線時刻表（停留所 × 便）。
+- `gtfs-jp timetable route`：路線時刻表（停留所 × 便）。通過する停留所は「レ」
+  （stop_times で `pickup_type=1` かつ `drop_off_type=1`、または同じ区間を走る別の便が
+  停車する停留所を飛ばしている場合）、別の経路を走って経由しない停留所は「‖」で示します。
+  始発前・終着後の停留所は空欄です。`--no-marks` で記号を出さずに空欄にします。
 - `gtfs-jp diff`：ダイヤ改正で停留所の発車時刻がどう変わるか（時刻変更・新設・廃止）、
   停留所名の変更、路線の新設・廃止を表示します。
 

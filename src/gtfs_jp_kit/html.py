@@ -21,6 +21,7 @@ td.min b { font-weight: 600; font-size: .75em; margin-right: .05em; }
 td.min span.first, td.min span.last { font-weight: 700; text-decoration: underline; }
 td.min span.last { text-decoration-style: double; }
 td.blank { color: #8888; text-align: center; }
+td.mark { text-align: center; }
 ul.legend { padding-left: 1.2rem; font-size: .9rem; }
 @media print { body { margin: 0; } thead th { background: none; } }
 """
@@ -90,7 +91,17 @@ def route_html(rt: RouteTimetable, lang: str = "en", color: str = "", text_color
     for sid, name in rt.stops:
         parts.append(f'<tr><th scope="row">{escape(name)}</th>')
         for cell in rt.row(sid):
-            parts.append(f"<td>{cell}</td>" if cell else '<td class="blank">—</td>')
+            if not cell:
+                parts.append('<td class="blank">—</td>')
+            elif ":" in cell:
+                parts.append(f"<td>{cell}</td>")
+            else:
+                parts.append(f'<td class="mark">{escape(cell)}</td>')
         parts.append("</tr>\n")
     parts.append("</tbody>\n</table>\n")
+    legend = rt.legend(lang)
+    if legend:
+        parts.append('<ul class="legend">')
+        parts.extend(f"<li>{escape(x)}</li>" for x in legend)
+        parts.append("</ul>\n")
     return _page(title, "".join(parts), lang)

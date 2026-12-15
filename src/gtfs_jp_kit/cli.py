@@ -135,6 +135,7 @@ def _cmd_timetable_route(args: argparse.Namespace) -> int:
             day_type=args.day,
             lang=args.lang,
             wrap_midnight=args.wrap_midnight,
+            marks=not args.no_marks,
         )
     except KeyError as e:
         print(e.args[0], file=sys.stderr)
@@ -239,6 +240,11 @@ def build_parser() -> argparse.ArgumentParser:
     tr.add_argument("--lang", choices=["en", "ja"], default="en")
     tr.add_argument(
         "--wrap-midnight", action="store_true", help="show 24:30 as 00:30 (next calendar day)"
+    )
+    tr.add_argument(
+        "--no-marks",
+        action="store_true",
+        help="leave stops a trip passes (レ) or does not run via (‖) empty",
     )
     tr.set_defaults(func=_cmd_timetable_route)
     return p

@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 import io
 
-from .route_timetable import RouteTimetable
+from .route_timetable import PASS, RouteTimetable
 from .timetable import StopTimetable
 
 
@@ -64,7 +64,10 @@ def route_markdown(rt: RouteTimetable, lang: str = "en") -> str:
     lines.append("|:---|" + "|".join(":---:" for _ in rt.trips) + "|")
     for sid, name in rt.stops:
         cells = [c or blank for c in rt.row(sid)]
-        lines.append("| " + " | ".join([_md_escape(name), *cells]) + " |")
+        lines.append("| " + " | ".join([_md_escape(name), *map(_md_escape, cells)]) + " |")
+    legend = rt.legend(lang)
+    if legend:
+        lines += ["", *(f"- {x}" for x in legend)]
     return "\n".join(lines) + "\n"
 
 
@@ -81,7 +84,12 @@ def route_text(rt: RouteTimetable, lang: str = "en") -> str:
     width = max((len(n) for _, n in rt.stops), default=4)
     out = [f"{rt.route_name} ({rt.title})"]
     for sid, name in rt.stops:
-        cells = [c or "  -  " for c in rt.row(sid)]
+        # レ is full-width (two columns), so it gets one space less.
+        cells = [
+            "  レ " if c == PASS else f"  {c}  " if len(c) == 1 else c or "  -  "
+            for c in rt.row(sid)
+        ]
         # Full-width names: pad with ideographic spaces so columns line up.
         out.append(name + "\u3000" * (width - len(name)) + "  " + " ".join(cells))
+    out.extend(rt.legend(lang))
     return "\n".join(out) + "\n"

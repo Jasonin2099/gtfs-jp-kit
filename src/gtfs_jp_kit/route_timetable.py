@@ -9,6 +9,13 @@ from .calendar import DAY_TYPE_LABELS, ServiceCalendar
 from .feed import Feed
 from .timetable import parse_time
 
+PASS = "レ"  # the trip passes this stop without stopping (通過)
+NOT_VIA = "‖"  # the trip runs another way and does not pass this stop (経由しない)
+MARK_LEGEND = {
+    "en": {PASS: "passes without stopping", NOT_VIA: "does not run via this stop"},
+    "ja": {PASS: "通過", NOT_VIA: "この停留所を経由しない"},
+}
+
 
 @dataclass
 class RouteTimetable:
@@ -20,6 +27,13 @@ class RouteTimetable:
 
     def row(self, stop_id: str) -> list[str]:
         return [self.times[t["trip_id"]].get(stop_id, "") for t in self.trips]
+
+    def legend(self, lang: str = "en") -> list[str]:
+        """``"レ: passes without stopping"`` etc., only for marks that appear."""
+        used = {c for tid in self.times for c in self.times[tid].values()}
+        names = MARK_LEGEND.get(lang, MARK_LEGEND["en"])
+        sep = "：" if lang == "ja" else ": "
+        return [f"{m}{sep}{names[m]}" for m in (PASS, NOT_VIA) if m in used]
 
 
 def merge_stop_orders(sequences: list[list[str]]) -> list[str]:
@@ -44,6 +58,43 @@ def merge_stop_orders(sequences: list[list[str]]) -> list[str]:
     return order
 
 
+def _in_order(seq: list[str], wanted: tuple[str, str, str]) -> bool:
+    """True if the three stops appear in ``seq`` in this order."""
+    i = 0
+    for sid in seq:
+        if sid == wanted[i]:
+            i += 1
+            if i == len(wanted):
+                return True
+    return False
+
+
+def _mark_skipped(
+    times: dict[str, dict[str, str]], seqs: dict[str, list[str]], order: list[str]
+) -> None:
+    """Mark stops a trip leaves out between its first and last stop.
+
+    A stop counts as passed (レ) when another trip of the table serves it
+    between the same two neighbouring stops; otherwise the trip runs another
+    way (‖). Stops before the first or after the last stop stay empty.
+    """
+    pos = {sid: i for i, sid in enumerate(order)}
+    for tid, seq in seqs.items():
+        served = sorted({pos[s] for s in seq})
+        if not served:
+            continue
+        for p in range(served[0] + 1, served[-1]):
+            sid = order[p]
+            if sid in times[tid]:
+                continue
+            prev = order[max(i for i in served if i < p)]
+            nxt = order[min(i for i in served if i > p)]
+            passed = any(
+                _in_order(other, (prev, sid, nxt)) for o, other in seqs.items() if o != tid
+            )
+            times[tid][sid] = PASS if passed else NOT_VIA
+
+
 def _hhmm(value: str, wrap: bool = False) -> str:
     secs = parse_time(value)
     if secs is None:
@@ -61,7 +112,15 @@ def route_timetable(
     day_type: str = "weekday",
     lang: str = "en",
     wrap_midnight: bool = False,
+    marks: bool = True,
 ) -> RouteTimetable:
+    """Build a route timetable (stops down, trips across).
+
+    With ``marks`` (the default), a stop row with ``pickup_type=1`` and
+    ``drop_off_type=1`` is shown as レ (passes), and so is a stop the trip
+    leaves out while another trip serves it between the same neighbours; a
+    stop left out on a different way is shown as ‖ (does not run via).
+    """
     routes = feed["routes"].index("route_id")
     if route_id not in routes:
         raise KeyError(f"no route {route_id!r}")
@@ -80,7 +139,7 @@ def route_timetable(
         and (direction is None or t.get("direction_id", "") == direction)
     ]
     ids = {t["trip_id"] for t in trips}
-    seqs: dict[str, list[tuple[int, str, str]]] = {}
+    seqs: dict[str, list[tuple[int, str, str, bool]]] = {}
     for st in feed["stop_times"]:
         if st.get("trip_id") in ids:
             seqs.setdefault(st["trip_id"], []).append(
@@ -88,19 +147,26 @@ def route_timetable(
                     int(st.get("stop_sequence") or 0),
                     st.get("stop_id", ""),
                     st.get("departure_time") or st.get("arrival_time", ""),
+                    marks and st.get("pickup_type") == "1" and st.get("drop_off_type") == "1",
                 )
             )
     times: dict[str, dict[str, str]] = {}
-    orders: list[list[str]] = []
+    orders: dict[str, list[str]] = {}
     first: dict[str, int] = {}
     for tid, rows in seqs.items():
         rows.sort()
-        orders.append([sid for _, sid, _ in rows])
-        times[tid] = {sid: _hhmm(t, wrap_midnight) for _, sid, t in rows}
-        first[tid] = min((parse_time(t) or 0) for _, _, t in rows)
+        orders[tid] = [sid for _, sid, _, _ in rows]
+        times[tid] = {
+            sid: PASS if passing else _hhmm(t, wrap_midnight) for _, sid, t, passing in rows
+        }
+        known = [s for _, _, t, _ in rows if (s := parse_time(t)) is not None]
+        first[tid] = min(known, default=0)
     trips = sorted((t for t in trips if t["trip_id"] in times), key=lambda t: first[t["trip_id"]])
+    order = merge_stop_orders(list(orders.values()))
+    if marks:
+        _mark_skipped(times, orders, order)
     names = feed["stops"].index("stop_id")
-    stops = [(sid, names.get(sid, {}).get("stop_name", sid)) for sid in merge_stop_orders(orders)]
+    stops = [(sid, names.get(sid, {}).get("stop_name", sid)) for sid in order]
     return RouteTimetable(
         route_name=route.get("route_short_name") or route.get("route_long_name", route_id),
         title=title,
