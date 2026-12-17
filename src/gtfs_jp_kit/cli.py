@@ -107,6 +107,7 @@ def _cmd_timetable_stop(args: argparse.Namespace) -> int:
             lang=args.lang,
             wrap_midnight=args.wrap_midnight,
             mark_ends=args.mark_ends,
+            translate=args.translate,
         )
     except KeyError as e:
         print(e.args[0], file=sys.stderr)
@@ -137,6 +138,7 @@ def _cmd_timetable_route(args: argparse.Namespace) -> int:
             lang=args.lang,
             wrap_midnight=args.wrap_midnight,
             marks=not args.no_marks,
+            translate=args.translate,
         )
     except KeyError as e:
         print(e.args[0], file=sys.stderr)
@@ -235,6 +237,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="list the first and last departure (始発 / 最終) per column; underlined in HTML",
     )
+    ts.add_argument(
+        "--translate",
+        metavar="LANG",
+        help="use translations.txt names in LANG (e.g. en) for stops, routes and headsigns",
+    )
     ts.set_defaults(func=_cmd_timetable_stop)
 
     tr = tsub.add_parser("route", help="route timetable, stops x trips (路線時刻表)")
@@ -258,6 +265,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         metavar="N",
         help="split into pages of N trips (text, md, html; csv stays one table)",
+    )
+    tr.add_argument(
+        "--translate",
+        metavar="LANG",
+        help="use translations.txt names in LANG (e.g. en) for stops, routes and headsigns",
     )
     tr.set_defaults(func=_cmd_timetable_route)
     return p

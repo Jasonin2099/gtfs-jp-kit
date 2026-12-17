@@ -15,6 +15,7 @@ from datetime import date
 
 from .calendar import DAY_TYPE_LABELS, DAY_TYPES, ServiceCalendar
 from .feed import Feed
+from .translate import Translator, translator
 
 
 def parse_time(value: str) -> int | None:
@@ -72,11 +73,27 @@ def resolve_stops(feed: Feed, query: str) -> list[str]:
     return list(dict.fromkeys(out))
 
 
-def _route_names(feed: Feed) -> dict[str, str]:
-    return {
-        r.get("route_id", ""): r.get("route_short_name") or r.get("route_long_name", "")
-        for r in feed["routes"]
-    }
+def route_name(route: dict[str, str], tr: Translator | None = None) -> str:
+    """route_short_name, else route_long_name (translated with ``tr``)."""
+    rid = route.get("route_id", "")
+    fld = "route_short_name" if route.get("route_short_name") else "route_long_name"
+    name = route.get(fld, "")
+    return tr("routes", fld, name, rid) if tr else name
+
+
+def _route_names(feed: Feed, tr: Translator | None = None) -> dict[str, str]:
+    return {r.get("route_id", ""): route_name(r, tr) for r in feed["routes"]}
+
+
+def trip_headsign(st: dict[str, str], trip: dict[str, str], tr: Translator | None = None) -> str:
+    """stop_headsign of the stop time, else trip_headsign (translated with ``tr``)."""
+    if st.get("stop_headsign"):
+        value = st["stop_headsign"]
+        if not tr:
+            return value
+        return tr("stop_times", "stop_headsign", value, st["trip_id"], st.get("stop_sequence", ""))
+    value = trip.get("trip_headsign", "")
+    return tr("trips", "trip_headsign", value, trip.get("trip_id", "")) if tr else value
 
 
 def departures(
@@ -84,11 +101,13 @@ def departures(
     stop_ids: list[str],
     services: set[str],
     routes: set[str] | None = None,
+    tr: Translator | None = None,
 ) -> list[Departure]:
     """Boardable departures at ``stop_ids`` for trips of ``services``.
 
     The last stop of a trip and stops with ``pickup_type=1`` are skipped
-    because nobody can board there.
+    because nobody can board there. With ``tr``, route names, headsigns and
+    ``jp_trip_desc`` are translated where translations.txt has them.
     """
     wanted = set(stop_ids)
     trips = {
@@ -100,7 +119,7 @@ def departures(
     for st in feed["stop_times"]:
         if st.get("trip_id") in trips:
             by_trip.setdefault(st["trip_id"], []).append(st)
-    names = _route_names(feed)
+    names = _route_names(feed, tr)
     out: list[Departure] = []
     for trip_id, sts in by_trip.items():
         sts.sort(key=lambda r: int(r.get("stop_sequence") or 0))
@@ -117,11 +136,13 @@ def departures(
                     trip_id=trip_id,
                     route_id=trip.get("route_id", ""),
                     route_name=names.get(trip.get("route_id", ""), ""),
-                    headsign=st.get("stop_headsign") or trip.get("trip_headsign", ""),
+                    headsign=trip_headsign(st, trip, tr),
                     service_id=trip.get("service_id", ""),
                     stop_id=st["stop_id"],
                     symbol=trip.get("jp_trip_desc_symbol", ""),
-                    desc=trip.get("jp_trip_desc", ""),
+                    desc=tr("trips", "jp_trip_desc", trip.get("jp_trip_desc", ""), trip_id)
+                    if tr
+                    else trip.get("jp_trip_desc", ""),
                 )
             )
     out.sort(key=lambda d: (d.seconds, d.route_id, d.trip_id))
@@ -233,16 +254,24 @@ def stop_timetable(
     lang: str = "en",
     wrap_midnight: bool = False,
     mark_ends: bool = False,
+    translate: str | None = None,
 ) -> StopTimetable:
     """Build a stop timetable for one date or for the regular day types.
 
     With ``mark_ends`` the legend starts with the first and last departure
     (始発 / 最終) of each column, and the HTML output highlights them.
+
+    ``translate`` (e.g. ``"en"``) replaces the stop name, route names,
+    headsigns and ``jp_trip_desc`` with their translations.txt entries in
+    that language where there are any; ``lang`` only sets the labels.
     """
     stop_ids = resolve_stops(feed, stop)
     if not stop_ids:
         raise KeyError(f"no stop with id or name {stop!r}")
+    tr = translator(feed, translate)
     stop_name = feed["stops"].index("stop_id")[stop_ids[0]].get("stop_name", stop)
+    if tr:
+        stop_name = tr("stops", "stop_name", stop_name, stop_ids[0])
     cal = ServiceCalendar(feed)
     if on is not None:
         groups = {on.isoformat(): cal.active(on)}
@@ -250,7 +279,8 @@ def stop_timetable(
         labels = DAY_TYPE_LABELS.get(lang, DAY_TYPE_LABELS["en"])
         groups = {labels[t]: cal.day_type_services(t) for t in day_types}
     deps = {
-        label: departures(feed, stop_ids, services, routes) for label, services in groups.items()
+        label: departures(feed, stop_ids, services, routes, tr)
+        for label, services in groups.items()
     }
     every = [d for ds in deps.values() for d in ds]
     symbols = {d.symbol: d.desc for d in every if d.symbol}

@@ -35,7 +35,7 @@ Small, self-contained items. Each one should be a single pull request with tests
 - [x] Route timetable: mark stops where a trip passes without stopping (レ; ‖ for stops on another way) — on by default, `--no-marks`
 - [x] Route timetable: split into pages of N trips — `--page-size N`
 - [ ] Use the ja-Hrkt / en translations for an English or ruby-annotated timetable
-- [ ] `--lang en` timetables that use translated stop and headsign names
+- [x] English timetables that use translated stop and headsign names — `--translate en` (labels stay on `--lang`)
 - [ ] Frequency-based trips (frequencies.txt)
 - [ ] Batch mode: one HTML file per stop with an index page
 
