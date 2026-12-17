@@ -21,7 +21,8 @@ from ..feed import Feed
 from ..findings import SEVERITIES, Finding
 from . import legacy, references, service_days, structure, translations, values
 
-Check = Callable[[Feed], Iterable[Finding]]
+#: ``(feed) -> findings``, or ``(feed, profile) -> findings`` for profile-aware checks.
+Check = Callable[..., Iterable[Finding]]
 
 CHECKS: list[Check] = [
     structure.encoding,

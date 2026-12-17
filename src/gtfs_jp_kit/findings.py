@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from typing import Any
 
 SEVERITIES = ("error", "warning", "info")
 
@@ -28,7 +29,7 @@ class Finding:
         ref = f" ({self.spec})" if self.spec else ""
         return f"{self.severity:7} {self.code:28} {where}  {msg}{ref}".rstrip()
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 

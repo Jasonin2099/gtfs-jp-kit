@@ -97,7 +97,9 @@ class ServiceCalendar:
             if start <= end:
                 first = _nearest_running_day(start, end, days, removed, 1)
                 if first is not None:
-                    found += [first, _nearest_running_day(end, start, days, removed, -1)]
+                    # a running day exists, so the backward search finds one too
+                    last = _nearest_running_day(end, start, days, removed, -1)
+                    found += [first, last or first]
         return (min(found), max(found)) if found else None
 
     def period(self) -> tuple[date, date] | None:
