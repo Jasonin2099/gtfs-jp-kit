@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Iterator
+from typing import TypedDict
 
 from .. import spec
 from ..feed import Feed
@@ -27,6 +28,14 @@ RECORD_KEYS = {
 }
 TABLES = (*RECORD_KEYS, "feed_info")
 #: GTFS primary key of translations.txt; GTFS-JP v4 uses the GTFS format as is.
+
+
+class _Where(TypedDict):
+    file: str
+    line: int
+    spec: str
+
+
 PRIMARY_KEY = ("table_name", "field_name", "language", "record_id", "record_sub_id", "field_value")
 
 #: Hiragana, katakana, prolonged sound mark, middle dot, spaces and a few
@@ -123,7 +132,7 @@ def structure(feed: Feed) -> Iterator[Finding]:
     first: dict[tuple[str, ...], tuple[int, str]] = {}
     for line, row in table.with_lines():
         name = row.get("table_name", "")
-        f = dict(file="translations.txt", line=line, spec="translations.txt")
+        f: _Where = {"file": "translations.txt", "line": line, "spec": "translations.txt"}
         pk = tuple(row.get(c, "") for c in PRIMARY_KEY)
         text = row.get("translation", "")
         if pk in first:

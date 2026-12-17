@@ -10,6 +10,7 @@ python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
 pytest
 ruff check . && ruff format --check .
+mypy  # strict, src/ only (the package ships py.typed)
 ```
 
 ## Adding a check

@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from .calendar import ServiceCalendar
 from .feed import Feed
 
 COUNTED = ("agency", "stops", "routes", "trips", "stop_times", "translations", "shapes")
 
 
-def summary(feed: Feed) -> dict:
+def summary(feed: Feed) -> dict[str, Any]:
     info = feed["feed_info"].rows[0] if len(feed["feed_info"]) else {}
     cal = ServiceCalendar(feed)
     period = cal.period()
@@ -27,7 +29,7 @@ def summary(feed: Feed) -> dict:
     }
 
 
-def render(s: dict, lang: str = "en") -> str:
+def render(s: dict[str, Any], lang: str = "en") -> str:
     ja = lang == "ja"
     lines = [
         f"{'提供組織' if ja else 'Publisher'}: {s['publisher']}  ({s['version']})",

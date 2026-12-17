@@ -51,4 +51,4 @@ Small, self-contained items. Each one should be a single pull request with tests
 - [ ] Publish to PyPI
 - [ ] Docs site with examples
 - [ ] Benchmark on a large feed (100k+ stop_times) and stream stop_times if needed
-- [ ] Type-check with mypy in CI
+- [x] Type-check with mypy in CI (`mypy --strict` on src/)

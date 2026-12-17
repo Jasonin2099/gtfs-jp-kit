@@ -8,6 +8,7 @@ https://docs.github.com/en/code-security/code-scanning/integrating-with-code-sca
 from __future__ import annotations
 
 from pathlib import Path, PurePosixPath
+from typing import Any
 from urllib.parse import quote
 
 from . import __version__
@@ -28,12 +29,12 @@ def _uri(path: str) -> str:
     return quote(PurePosixPath(*p.parts).as_posix() if p.parts else ".", safe="/")
 
 
-def _location(f: Finding, source: str, is_zip: bool) -> dict:
+def _location(f: Finding, source: str, is_zip: bool) -> dict[str, Any]:
     if is_zip or not f.file:
         # Lines inside a ZIP cannot be shown; point at the archive itself.
         return {"physicalLocation": {"artifactLocation": {"uri": _uri(source)}}}
     path = Path(source) / f.file
-    loc: dict = {"artifactLocation": {"uri": _uri(str(path))}}
+    loc: dict[str, Any] = {"artifactLocation": {"uri": _uri(str(path))}}
     if path.is_file():
         # File-level findings (no row) point at the header line. A missing
         # file (missing-required-file …) gets no region.
@@ -53,7 +54,7 @@ def _message(f: Finding, lang: str, is_zip: bool) -> str:
 
 def sarif_report(
     findings: list[Finding], source: str, lang: str = "en", is_zip: bool | None = None
-) -> dict:
+) -> dict[str, Any]:
     """Findings for the feed at ``source`` (a directory or ZIP path) as a SARIF log.
 
     Paths are kept as given, so run the check from the repository root with
@@ -62,7 +63,7 @@ def sarif_report(
     """
     if is_zip is None:
         is_zip = Path(source).is_file()
-    rules: list[dict] = []
+    rules: list[dict[str, Any]] = []
     index: dict[str, int] = {}
     results = []
     for f in findings:
