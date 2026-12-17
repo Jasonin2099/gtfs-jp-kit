@@ -49,10 +49,11 @@ gtfs-jp check FEED [--profile v4|v3] [--lang en|ja] [--format text|json|markdown
 gtfs-jp info FEED [--lang en|ja] [--format text|json]
 gtfs-jp timetable stop FEED STOP [--date YYYYMMDD | --days weekday,saturday,sunday]
                                  [--route ROUTE_ID] [--format text|md|csv|html] [--lang en|ja]
-                                 [--wrap-midnight] [--mark-ends]
+                                 [--wrap-midnight] [--mark-ends] [--translate LANG]
 gtfs-jp timetable route FEED ROUTE_ID [--direction 0|1] [--date YYYYMMDD | --day weekday]
                                       [--format text|md|csv|html] [--lang en|ja]
                                       [--wrap-midnight] [--no-marks] [--page-size N]
+                                      [--translate LANG]
 gtfs-jp diff OLD NEW [--stop STOP ...] [--lang en|ja]
 ```
 
@@ -77,6 +78,13 @@ Stops before a trip's first or after its last stop stay empty. `--no-marks`
 leaves all skipped stops empty. `--page-size N` splits a long route timetable
 into pages of N trips with every stop on each page (titles get "1/3" etc.; in
 HTML each page starts on a new sheet when printed). CSV output stays one table.
+
+`--translate en` uses the English names from translations.txt for stops,
+routes, headsigns and `jp_trip_desc` (any language tag works, e.g. `ja-Hrkt`
+for readings). A translation for one record wins over one for a field value;
+names without a translation stay as they are. `--lang` still sets the labels,
+so `--lang en --translate en` gives an all-English timetable, and the STOP
+argument is matched against the original stop_name.
 
 `FEED` is a GTFS zip or a directory. `STOP` is a stop_id, a station
 (its platforms are included) or an exact stop_name. `check` exits with 1 when
@@ -170,6 +178,9 @@ gtfs-jp-kit は、GTFS データを「標準的なバス情報フォーマット
   停車する停留所を飛ばしている場合）、別の経路を走って経由しない停留所は「‖」で示します。
   始発前・終着後の停留所は空欄です。`--no-marks` で記号を出さずに空欄にします。
   `--page-size N` で N 便ごとのページに分けます（各ページに全停留所。HTML は印刷時にページごとに改ページ。CSV は分けません）。
+- 時刻表の `--translate en`：停留所名・路線名・行先・`jp_trip_desc` を translations.txt の
+  英語名に置き換えます（`ja-Hrkt` など他の言語タグも可）。翻訳のない名前はそのまま。
+  見出しなどの表示言語は `--lang` で別に指定します（`--lang en --translate en` で英語の時刻表）。
 - `gtfs-jp diff`：ダイヤ改正で停留所の発車時刻がどう変わるか（時刻変更・新設・廃止）、
   停留所名の変更、路線の新設・廃止を表示します。
 

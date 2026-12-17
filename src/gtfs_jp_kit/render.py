@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import unicodedata
 
 from .route_timetable import PASS, RouteTimetable
 from .timetable import StopTimetable
@@ -80,16 +81,31 @@ def route_csv(rt: RouteTimetable) -> str:
     return buf.getvalue()
 
 
+def _cols(text: str) -> int:
+    """Terminal columns: full-width and wide characters take two."""
+    return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
+
+
+def _pad(names: list[str]) -> list[str]:
+    """Pad stop names to one width: ideographic spaces when every name is
+    full-width (the usual Japanese case), else spaces by terminal columns
+    (e.g. translated names)."""
+    if all(_cols(n) == 2 * len(n) for n in names):
+        width = max((len(n) for n in names), default=0)
+        return [n + "\u3000" * (width - len(n)) for n in names]
+    width = max((_cols(n) for n in names), default=0)
+    return [n + " " * (width - _cols(n)) for n in names]
+
+
 def route_text(rt: RouteTimetable, lang: str = "en") -> str:
-    width = max((len(n) for _, n in rt.stops), default=4)
+    padded = _pad([n for _, n in rt.stops])
     out = [f"{rt.route_name} ({rt.title})"]
-    for sid, name in rt.stops:
+    for (sid, _), name in zip(rt.stops, padded):
         # レ is full-width (two columns), so it gets one space less.
         cells = [
             "  レ " if c == PASS else f"  {c}  " if len(c) == 1 else c or "  -  "
             for c in rt.row(sid)
         ]
-        # Full-width names: pad with ideographic spaces so columns line up.
-        out.append(name + "\u3000" * (width - len(name)) + "  " + " ".join(cells))
+        out.append(name + "  " + " ".join(cells))
     out.extend(rt.legend(lang))
     return "\n".join(out) + "\n"

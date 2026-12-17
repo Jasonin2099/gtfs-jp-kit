@@ -7,7 +7,8 @@ from datetime import date
 
 from .calendar import DAY_TYPE_LABELS, ServiceCalendar
 from .feed import Feed
-from .timetable import parse_time
+from .timetable import parse_time, route_name
+from .translate import translator
 
 PASS = "レ"  # the trip passes this stop without stopping (通過)
 NOT_VIA = "‖"  # the trip runs another way and does not pass this stop (経由しない)
@@ -139,6 +140,7 @@ def route_timetable(
     lang: str = "en",
     wrap_midnight: bool = False,
     marks: bool = True,
+    translate: str | None = None,
 ) -> RouteTimetable:
     """Build a route timetable (stops down, trips across).
 
@@ -146,6 +148,10 @@ def route_timetable(
     ``drop_off_type=1`` is shown as レ (passes), and so is a stop the trip
     leaves out while another trip serves it between the same neighbours; a
     stop left out on a different way is shown as ‖ (does not run via).
+
+    ``translate`` (e.g. ``"en"``) replaces the route name, stop names,
+    ``trip_headsign`` and ``jp_trip_desc`` with their translations.txt
+    entries in that language where there are any (trip rows are copies).
     """
     routes = feed["routes"].index("route_id")
     if route_id not in routes:
@@ -193,8 +199,22 @@ def route_timetable(
         _mark_skipped(times, orders, order)
     names = feed["stops"].index("stop_id")
     stops = [(sid, names.get(sid, {}).get("stop_name", sid)) for sid in order]
+    tr = translator(feed, translate)
+    if tr:
+        stops = [(sid, tr("stops", "stop_name", name, sid)) for sid, name in stops]
+        trips = [
+            {
+                **t,
+                **{
+                    f: tr("trips", f, t[f], t["trip_id"])
+                    for f in ("trip_headsign", "jp_trip_desc")
+                    if t.get(f)
+                },
+            }
+            for t in trips
+        ]
     return RouteTimetable(
-        route_name=route.get("route_short_name") or route.get("route_long_name", route_id),
+        route_name=route_name(route, tr) or route_id,
         title=title,
         stops=stops,
         trips=trips,
