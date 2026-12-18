@@ -42,9 +42,9 @@ Small, self-contained items. Each one should be a single pull request with tests
 ## Diff
 
 - [ ] Diff route timetables
-- [ ] Detect stops that moved by more than N metres
+- [x] Detect stops that moved by more than N metres
 - [ ] Fare changes (price per fare_id)
-- [ ] JSON output for diffs
+- [x] JSON output for diffs
 
 ## Project
 
