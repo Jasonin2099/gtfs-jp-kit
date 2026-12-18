@@ -10,7 +10,7 @@ from typing import Callable
 from . import __version__, html, render
 from .calendar import DAY_TYPES, parse_date
 from .checks import GROUPS, run_checks, select_checks
-from .diff import feed_diff, render_feed_diff, render_stop_diff, stop_diff
+from .diff import ColumnDiff, diff_to_dict, feed_diff, render_feed_diff, render_stop_diff, stop_diff
 from .feed import load_feed
 from .findings import markdown_report, summarize
 from .info import render as render_info
@@ -167,14 +167,21 @@ def _cmd_timetable_route(args: argparse.Namespace) -> int:
 
 def _cmd_diff(args: argparse.Namespace) -> int:
     old, new = load_feed(args.old), load_feed(args.new)
-    sys.stdout.write(render_feed_diff(feed_diff(old, new), args.lang))
+    diff = feed_diff(old, new, moved_threshold_m=args.moved_threshold)
+    stops: list[tuple[str, list[ColumnDiff]]] = []
     for stop in args.stop or []:
         try:
-            diffs = stop_diff(old, new, stop, lang=args.lang)
+            stops.append((stop, stop_diff(old, new, stop, lang=args.lang)))
         except KeyError as e:
             print(e.args[0], file=sys.stderr)
             return 2
-        sys.stdout.write("\n" + render_stop_diff(stop, diffs, args.lang))
+    if args.format == "json":
+        json.dump(diff_to_dict(diff, stops), sys.stdout, ensure_ascii=False, indent=2)
+        sys.stdout.write("\n")
+    else:
+        sys.stdout.write(render_feed_diff(diff, args.lang))
+        for stop, columns in stops:
+            sys.stdout.write("\n" + render_stop_diff(stop, columns, args.lang))
     return 0
 
 
@@ -216,6 +223,14 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("old")
     d.add_argument("new")
     d.add_argument("--stop", action="append", help="also diff this stop's timetable (repeatable)")
+    d.add_argument(
+        "--moved-threshold",
+        type=float,
+        default=50.0,
+        metavar="M",
+        help="flag stops that moved by more than M metres (default: 50)",
+    )
+    d.add_argument("--format", choices=["text", "json"], default="text")
     d.add_argument("--lang", choices=["en", "ja"], default="en")
     d.set_defaults(func=_cmd_diff)
 

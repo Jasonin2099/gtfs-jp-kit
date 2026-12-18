@@ -17,7 +17,8 @@ Python with no dependencies.
 - **`gtfs-jp timetable route`** prints a route timetable (stops × trips).
 - **`gtfs-jp diff`** shows what a timetable revision (ダイヤ改正) changes for
   passengers: departures moved, added or removed at a stop, stops renamed,
-  routes added or removed.
+  stops that moved by more than a set distance, routes added or removed.
+  Text or JSON.
 - **`gtfs-jp info`** summarizes a feed.
 
 ```console
@@ -54,7 +55,8 @@ gtfs-jp timetable route FEED ROUTE_ID [--direction 0|1] [--date YYYYMMDD | --day
                                       [--format text|md|csv|html] [--lang en|ja]
                                       [--wrap-midnight] [--no-marks] [--page-size N]
                                       [--translate LANG]
-gtfs-jp diff OLD NEW [--stop STOP ...] [--lang en|ja]
+gtfs-jp diff OLD NEW [--stop STOP ...] [--moved-threshold M] [--format text|json]
+                     [--lang en|ja]
 ```
 
 `--profile v3` checks a feed made for GTFS-JP v3 (標準的なバス情報フォーマット
@@ -85,6 +87,13 @@ for readings). A translation for one record wins over one for a field value;
 names without a translation stay as they are. `--lang` still sets the labels,
 so `--lang en --translate en` gives an all-English timetable, and the STOP
 argument is matched against the original stop_name.
+
+`gtfs-jp diff` lists stops that are in both feeds and moved by more than
+`--moved-threshold` metres (default 50), with the stop id, name and distance.
+A stop with a missing coordinate, a non-numeric one, or a latitude or
+longitude outside the valid range is left out. `--format json` prints one
+JSON object: the feed diff, and a `stops` list with one entry per `--stop`
+timetable diff. The default format is text.
 
 `FEED` is a GTFS zip or a directory. `STOP` is a stop_id, a station
 (its platforms are included) or an exact stop_name. `check` exits with 1 when
@@ -182,7 +191,10 @@ gtfs-jp-kit は、GTFS データを「標準的なバス情報フォーマット
   英語名に置き換えます（`ja-Hrkt` など他の言語タグも可）。翻訳のない名前はそのまま。
   見出しなどの表示言語は `--lang` で別に指定します（`--lang en --translate en` で英語の時刻表）。
 - `gtfs-jp diff`：ダイヤ改正で停留所の発車時刻がどう変わるか（時刻変更・新設・廃止）、
-  停留所名の変更、路線の新設・廃止を表示します。
+  停留所名の変更、しきい値を超えて移動した停留所、路線の新設・廃止を表示します。
+  `--moved-threshold` は距離のしきい値（メートル、既定 50）です。座標が欠けている、
+  数値でない、または緯度・経度の範囲外の停留所は除きます。`--format json` で
+  フィードの差分と `--stop` ごとの時刻表差分を一つの JSON にします（既定は text）。
 
 GTFS 本体の検証は [MobilityData の GTFS Validator](https://github.com/MobilityData/gtfs-validator)
 に任せ、このツールは日本向けの規定だけを扱います。チェック項目と仕様書の該当箇所は
