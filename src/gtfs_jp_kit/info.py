@@ -7,7 +7,16 @@ from typing import Any
 from .calendar import ServiceCalendar
 from .feed import Feed
 
-COUNTED = ("agency", "stops", "routes", "trips", "stop_times", "translations", "shapes")
+COUNTED = (
+    "agency",
+    "stops",
+    "routes",
+    "trips",
+    "stop_times",
+    "translations",
+    "shapes",
+    "frequencies",
+)
 
 
 def summary(feed: Feed) -> dict[str, Any]:

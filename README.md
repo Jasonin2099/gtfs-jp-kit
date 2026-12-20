@@ -88,6 +88,19 @@ names without a translation stay as they are. `--lang` still sets the labels,
 so `--lang en --translate en` gives an all-English timetable, and the STOP
 argument is matched against the original stop_name.
 
+When the feed has frequencies.txt, timetables use it automatically. A trip
+with `exact_times=1` is a compressed timetable: stop_times are the first run,
+and later runs start every `headway_secs` from `start_time` until `end_time`
+(exclusive), including hours past midnight (`24:10`). Those runs appear as
+ordinary minutes (stop timetable) or columns (route timetable). A trip with
+`exact_times=0` or empty keeps a headway and has no posted clock time, so
+the stop timetable shows `~10` in every hour of the window (legend: every
+10 min / 約10分間隔) and the route timetable shows one column whose cells
+are the service span at that stop (`07:00-09:00`). Travel time between
+stops comes from the differences in stop_times. Several windows on one trip
+are applied in start-time order. Feeds without frequencies.txt are unchanged.
+`gtfs-jp check` reports a frequencies.txt `trip_id` that is not in trips.txt.
+
 `gtfs-jp diff` lists stops that are in both feeds and moved by more than
 `--moved-threshold` metres (default 50), with the stop id, name and distance.
 A stop with a missing coordinate, a non-numeric one, or a latitude or
@@ -190,6 +203,15 @@ gtfs-jp-kit は、GTFS データを「標準的なバス情報フォーマット
 - 時刻表の `--translate en`：停留所名・路線名・行先・`jp_trip_desc` を translations.txt の
   英語名に置き換えます（`ja-Hrkt` など他の言語タグも可）。翻訳のない名前はそのまま。
   見出しなどの表示言語は `--lang` で別に指定します（`--lang en --translate en` で英語の時刻表）。
+- frequencies.txt があるフィードでは、時刻表が自動で使います。`exact_times=1` は
+  等間隔の確定ダイヤで、stop_times が最初の便、以降は `start_time` から `headway_secs`
+  ごと（`end_time` は含まない。24:10 のような深夜も可）に展開し、停留所時刻表では分、
+  路線時刻表では列として出します。`exact_times=0` または空欄は発車時刻が定まらない
+  等間隔運行なので、停留所時刻表ではその時間帯の各時に `~10`（凡例は約10分間隔）、
+  路線時刻表では停留所ごとの運行時間帯（`07:00-09:00`）を1列で示します。停留所間の
+  所要時間は stop_times の差です。1つの trip に複数の時間帯があっても開始時刻順に扱います。
+  frequencies.txt がないフィードの出力は変わりません。`gtfs-jp check` は trips.txt にない
+  `trip_id` を報告します。
 - `gtfs-jp diff`：ダイヤ改正で停留所の発車時刻がどう変わるか（時刻変更・新設・廃止）、
   停留所名の変更、しきい値を超えて移動した停留所、路線の新設・廃止を表示します。
   `--moved-threshold` は距離のしきい値（メートル、既定 50）です。座標が欠けている、

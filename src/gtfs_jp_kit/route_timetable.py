@@ -7,7 +7,16 @@ from datetime import date
 
 from .calendar import DAY_TYPE_LABELS, ServiceCalendar
 from .feed import Feed
-from .timetable import parse_time, route_name
+from .frequencies import (
+    format_hm,
+    frequencies_by_trip,
+    headway_label,
+    instance_id,
+    parse_time,
+    shift_time,
+    stop_offset,
+)
+from .timetable import route_name
 from .translate import translator
 
 PASS = "レ"  # the trip passes this stop without stopping (通過)
@@ -34,7 +43,24 @@ class RouteTimetable:
         used = {c for tid in self.times for c in self.times[tid].values()}
         names = MARK_LEGEND.get(lang, MARK_LEGEND["en"])
         sep = "：" if lang == "ja" else ": "
-        return [f"{m}{sep}{names[m]}" for m in (PASS, NOT_VIA) if m in used]
+        lines = [f"{m}{sep}{names[m]}" for m in (PASS, NOT_VIA) if m in used]
+        seen: set[str] = set()
+        for t in self.trips:
+            label = t.get("_headway", "")
+            if not label or label in seen:
+                continue
+            seen.add(label)
+            if label.endswith("s") and label[1:-1].isdigit():
+                n = label[1:-1]
+                lines.append(
+                    f"{label}{sep}{'約' + n + '秒間隔' if lang == 'ja' else f'every {n} s'}"
+                )
+            elif label.startswith("~") and label[1:].isdigit():
+                n = label[1:]
+                lines.append(
+                    f"{label}{sep}{'約' + n + '分間隔' if lang == 'ja' else f'every {n} min'}"
+                )
+        return lines
 
     def pages(self, size: int) -> list[RouteTimetable]:
         """Split into pages of at most ``size`` trips (all stops on every page).
@@ -152,6 +178,12 @@ def route_timetable(
     ``translate`` (e.g. ``"en"``) replaces the route name, stop names,
     ``trip_headsign`` and ``jp_trip_desc`` with their translations.txt
     entries in that language where there are any (trip rows are copies).
+
+    frequencies.txt is applied automatically: ``exact_times=1`` expands
+    into one column per run, and ``exact_times=0`` (or empty) is one
+    column per window whose cells are the service span at that stop
+    (``07:00-09:00``) and whose headsign is marked with the headway
+    (``~10``).
     """
     routes = feed["routes"].index("route_id")
     if route_id not in routes:
@@ -182,18 +214,64 @@ def route_timetable(
                     marks and st.get("pickup_type") == "1" and st.get("drop_off_type") == "1",
                 )
             )
+    windows = frequencies_by_trip(feed)
     times: dict[str, dict[str, str]] = {}
     orders: dict[str, list[str]] = {}
     first: dict[str, int] = {}
+    shown: list[dict[str, str]] = []
+    by_id = {t["trip_id"]: t for t in trips}
     for tid, rows in seqs.items():
         rows.sort()
-        orders[tid] = [sid for _, sid, _, _ in rows]
-        times[tid] = {
-            sid: PASS if passing else _hhmm(t, wrap_midnight) for _, sid, t, passing in rows
-        }
-        known = [s for _, _, t, _ in rows if (s := parse_time(t)) is not None]
-        first[tid] = min(known, default=0)
-    trips = sorted((t for t in trips if t["trip_id"] in times), key=lambda t: first[t["trip_id"]])
+        trip = by_id[tid]
+        freq = windows.get(tid)
+        if not freq:
+            orders[tid] = [sid for _, sid, _, _ in rows]
+            times[tid] = {
+                sid: PASS if passing else _hhmm(t, wrap_midnight) for _, sid, t, passing in rows
+            }
+            known = [s for _, _, t, _ in rows if (s := parse_time(t)) is not None]
+            first[tid] = min(known, default=0)
+            shown.append(trip)
+            continue
+        sts = [
+            {
+                "stop_id": sid,
+                "departure_time": t,
+                "arrival_time": t,
+            }
+            for _, sid, t, _ in rows
+        ]
+        template = parse_time(rows[0][2]) if rows else None
+        for window in freq:
+            if window.exact:
+                if template is None:
+                    continue
+                for start in window.starts():
+                    iid = instance_id(tid, start)
+                    offset = start - template
+                    orders[iid] = [sid for _, sid, _, _ in rows]
+                    times[iid] = {
+                        sid: PASS if passing else _hhmm(shift_time(t, offset), wrap_midnight)
+                        for _, sid, t, passing in rows
+                    }
+                    first[iid] = start
+                    shown.append({**trip, "trip_id": iid})
+            else:
+                iid = instance_id(tid, window.start)
+                orders[iid] = [sid for _, sid, _, _ in rows]
+                cells: dict[str, str] = {}
+                for i, (_, sid, _t, passing) in enumerate(rows):
+                    if passing:
+                        cells[sid] = PASS
+                        continue
+                    offset = stop_offset(sts, sts[i])
+                    a = format_hm(window.start + offset, wrap_midnight)
+                    b = format_hm(window.end + offset, wrap_midnight)
+                    cells[sid] = f"{a}-{b}"
+                times[iid] = cells
+                first[iid] = window.start
+                shown.append({**trip, "trip_id": iid, "_headway": headway_label(window.headway)})
+    trips = sorted((t for t in shown if t["trip_id"] in times), key=lambda t: first[t["trip_id"]])
     order = merge_stop_orders(list(orders.values()))
     if marks:
         _mark_skipped(times, orders, order)
@@ -206,13 +284,22 @@ def route_timetable(
             {
                 **t,
                 **{
-                    f: tr("trips", f, t[f], t["trip_id"])
+                    f: tr("trips", f, t[f], t["trip_id"].split("#", 1)[0])
                     for f in ("trip_headsign", "jp_trip_desc")
                     if t.get(f)
                 },
             }
             for t in trips
         ]
+    trips = [
+        {
+            **t,
+            "trip_headsign": f"{t.get('trip_headsign', '')} {t['_headway']}".strip(),
+        }
+        if t.get("_headway")
+        else t
+        for t in trips
+    ]
     return RouteTimetable(
         route_name=route_name(route, tr) or route_id,
         title=title,

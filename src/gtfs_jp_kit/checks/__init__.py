@@ -47,6 +47,7 @@ CHECKS: list[Check] = [
     references.stop_coordinates,
     references.fare_rules,
     references.fares_v2,
+    references.frequencies,
     references.trip_symbols,
     service_days.holidays,
     legacy.presence,

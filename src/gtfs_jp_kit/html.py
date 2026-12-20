@@ -50,7 +50,7 @@ def stop_html(tt: StopTimetable, lang: str = "en") -> str:
         for c in tt.columns:
             spans = []
             for d in tt.departures[c]:
-                if d.hour != h:
+                if not d.covers_hour(h):
                     continue
                 mark = tt.marks.get((d.route_name, d.headsign), "") + d.symbol
                 title = escape(
@@ -59,7 +59,7 @@ def stop_html(tt: StopTimetable, lang: str = "en") -> str:
                 m = f"<b>{escape(mark)}</b>" if mark else ""
                 kind = tt.end_kind(c, d) if tt.mark_ends else ""
                 cls = f' class="{kind}"' if kind else ""
-                spans.append(f'<span{cls} title="{title}">{m}{d.minute:02d}</span>')
+                spans.append(f'<span{cls} title="{title}">{m}{escape(d.cell_label())}</span>')
             parts.append(f'<td class="min">{"".join(spans)}</td>')
         parts.append("</tr>\n")
     parts.append("</tbody>\n</table>\n")
