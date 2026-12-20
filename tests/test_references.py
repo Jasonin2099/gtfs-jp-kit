@@ -10,6 +10,7 @@ def test_fixture_clean(tozai):
         references.attributions,
         references.stop_coordinates,
         references.fare_rules,
+        references.frequencies,
         references.trip_symbols,
     ):
         assert list(check(tozai)) == []

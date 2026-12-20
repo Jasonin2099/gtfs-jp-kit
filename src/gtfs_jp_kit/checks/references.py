@@ -141,6 +141,26 @@ def fares_v2(feed: Feed) -> Iterator[Finding]:
             )
 
 
+def frequencies(feed: Feed) -> Iterator[Finding]:
+    """frequencies.trip_id must exist in trips.txt (only when the file is present)."""
+    if not feed.has("frequencies"):
+        return
+    trips = {r.get("trip_id", "") for r in feed["trips"]} - {""}
+    for line, row in feed["frequencies"].with_lines():
+        trip_id = row.get("trip_id", "")
+        if trip_id and trip_id in trips:
+            continue
+        yield Finding(
+            "frequency-unknown-trip",
+            "error",
+            f"trip_id {trip_id!r} is not defined in trips.txt",
+            f"trip_id「{trip_id}」が trips.txt にありません",
+            file="frequencies.txt",
+            line=line,
+            field="trip_id",
+        )
+
+
 def trip_symbols(feed: Feed) -> Iterator[Finding]:
     seen: set[str] = set()
     for line, row in feed["trips"].with_lines():

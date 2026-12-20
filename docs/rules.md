@@ -99,6 +99,7 @@ Group / グループ: `references` (`--select references`)
 | `fare-rule-reference` | error | fare_rules.txt refers to an unknown fare_id, route_id or zone |
 | `trip-symbol-without-desc` | warning | jp_trip_desc_symbol is set but jp_trip_desc does not explain it |
 | `fares-v2-reference` | error | a Fares V2 file (任意 in GTFS-JP v4) refers to an ID that is not defined: fare_products → rider_categories / fare_media; fare_leg_rules → fare_products, areas, timeframes and a network (routes.network_id or networks.txt); fare_leg_join_rules → networks, stops; fare_transfer_rules → fare_leg_rules.leg_group_id, fare_products; timeframes.service_id → calendar / calendar_dates; stop_areas → areas, stops; route_networks → networks, routes. Only the files that are present are read; how rules match legs and transfers is not checked (use the MobilityData validator for that). Note that, as of the end of December 2025, Google 乗換案内 does not read Fares V2, so fare_attributes.txt / fare_rules.txt are still needed |
+| `frequency-unknown-trip` | error | frequencies.txt (任意) refers to a trip_id that is not in trips.txt. Other GTFS rules for that file (headway, overlapping windows) are left to the MobilityData validator; unusable rows are skipped when building a timetable |
 
 ## Service days (calendar_dates.txt)
 
