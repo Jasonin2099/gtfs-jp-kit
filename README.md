@@ -17,7 +17,8 @@ Python with no dependencies.
 - **`gtfs-jp timetable route`** prints a route timetable (stops × trips).
 - **`gtfs-jp diff`** shows what a timetable revision (ダイヤ改正) changes for
   passengers: departures moved, added or removed at a stop, stops renamed,
-  stops that moved by more than a set distance, routes added or removed.
+  stops that moved by more than a set distance, routes added or removed,
+  and fare changes by `fare_id` (price, currency, IC fare).
   Text or JSON.
 - **`gtfs-jp info`** summarizes a feed.
 
@@ -91,9 +92,12 @@ argument is matched against the original stop_name.
 `gtfs-jp diff` lists stops that are in both feeds and moved by more than
 `--moved-threshold` metres (default 50), with the stop id, name and distance.
 A stop with a missing coordinate, a non-numeric one, or a latitude or
-longitude outside the valid range is left out. `--format json` prints one
-JSON object: the feed diff, and a `stops` list with one entry per `--stop`
-timetable diff. The default format is text.
+longitude outside the valid range is left out. Fares in fare_attributes.txt
+are compared by `fare_id`: added and removed fares, and changes to `price`,
+`currency_type` and GTFS-JP `ic_price` when that field is present. A missing
+or empty fare_attributes.txt is treated as having no fares. `--format json`
+prints one JSON object: the feed diff, and a `stops` list with one entry
+per `--stop` timetable diff. The default format is text.
 
 `FEED` is a GTFS zip or a directory. `STOP` is a stop_id, a station
 (its platforms are included) or an exact stop_name. `check` exits with 1 when
@@ -191,9 +195,11 @@ gtfs-jp-kit は、GTFS データを「標準的なバス情報フォーマット
   英語名に置き換えます（`ja-Hrkt` など他の言語タグも可）。翻訳のない名前はそのまま。
   見出しなどの表示言語は `--lang` で別に指定します（`--lang en --translate en` で英語の時刻表）。
 - `gtfs-jp diff`：ダイヤ改正で停留所の発車時刻がどう変わるか（時刻変更・新設・廃止）、
-  停留所名の変更、しきい値を超えて移動した停留所、路線の新設・廃止を表示します。
+  停留所名の変更、しきい値を超えて移動した停留所、路線の新設・廃止、運賃の
+  変更（fare_id ごとの price・currency_type・ic_price）を表示します。
   `--moved-threshold` は距離のしきい値（メートル、既定 50）です。座標が欠けている、
-  数値でない、または緯度・経度の範囲外の停留所は除きます。`--format json` で
+  数値でない、または緯度・経度の範囲外の停留所は除きます。fare_attributes.txt が
+  無い、または空のときは運賃なしとして比べます。`--format json` で
   フィードの差分と `--stop` ごとの時刻表差分を一つの JSON にします（既定は text）。
 
 GTFS 本体の検証は [MobilityData の GTFS Validator](https://github.com/MobilityData/gtfs-validator)
