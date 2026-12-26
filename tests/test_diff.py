@@ -44,6 +44,8 @@ def test_feed_diff(make_feed, tozai):
     assert d.version == ("2026.10.01_v1", "2027.04.01_v1")
     assert d.stops_renamed == [("ST_SHI", "市役所前", "市役所・図書館前")]
     assert d.stops_added == d.stops_removed == d.stops_moved == []
+    assert d.fares_added == d.fares_removed == d.fares_changed == []
+    assert d.changed
 
 
 def _shifted_stops(base: str) -> str:
@@ -120,7 +122,13 @@ def test_feed_diff_json(make_feed, tozai):
         "stops_moved",
         "routes_added",
         "routes_removed",
+        "fares_added",
+        "fares_removed",
+        "fares_changed",
+        "changed",
     }
+    assert body["fares_added"] == body["fares_removed"] == body["fares_changed"] == []
+    assert body["changed"] is True
     assert body["stops_renamed"] == [
         {"stop_id": "ST_SHI", "old_name": "市役所前", "new_name": "市役所南"}
     ]
@@ -177,6 +185,7 @@ def test_cli_diff_same_feed(capsys):
     out = capsys.readouterr().out
     assert out.count("変更なし") == 3
     assert "移動した停留所" not in out
+    assert "運賃変更" not in out and "新設運賃" not in out and "廃止運賃" not in out
 
 
 def test_cli_diff_moved_and_json(tmp_path, capsys):
@@ -228,3 +237,176 @@ def test_cli_stop_diff_json(make_feed, tmp_path, capsys):
     assert weekday["removed"][0]["time"] == "21:50"
     assert data["feed"]["version"] == ["2026.10.01_v1", "2027.04.01_v1"]
     assert data["feed"]["stops_renamed"][0]["new_name"] == "市役所・図書館前"
+    assert data["feed"]["fares_changed"] == []
+
+
+_FARE_HEADER = "fare_id,price,currency_type,payment_method,transfers,ic_price\n"
+
+
+def _fares(*rows: str) -> str:
+    return _FARE_HEADER + "".join(f"{row}\n" for row in rows)
+
+
+def test_fare_changes_price_currency_ic(make_feed, tozai):
+    old = make_feed(
+        fare_attributes=_fares(
+            "F200,200,JPY,0,0,190",
+            "F300,300,JPY,0,0,",
+            "KEEP,150,JPY,0,0,140",
+        )
+    )
+    new = make_feed(
+        fare_attributes=_fares(
+            "F200,220,JPY,0,0,210",
+            "F300,300,USD,0,0,",
+            "KEEP,150,JPY,1,2,140",  # payment_method / transfers are not fare-diff fields
+            "F400,400,JPY,0,0,390",
+        )
+    )
+    d = feed_diff(old, new)
+    assert [(f.fare_id, f.price, f.currency_type, f.ic_price) for f in d.fares_added] == [
+        ("F400", "400", "JPY", "390")
+    ]
+    assert d.fares_removed == []
+    assert [c.fare_id for c in d.fares_changed] == ["F200", "F300"]
+    price, currency = d.fares_changed
+    assert (price.before.price, price.after.price) == ("200", "220")
+    assert (price.before.ic_price, price.after.ic_price) == ("190", "210")
+    assert (currency.before.currency_type, currency.after.currency_type) == ("JPY", "USD")
+    assert d.changed
+
+    gone = feed_diff(new, old)
+    assert [f.fare_id for f in gone.fares_removed] == ["F400"]
+    assert [c.fare_id for c in gone.fares_changed] == ["F200", "F300"]
+
+    same = feed_diff(tozai, tozai)
+    assert same.fares_added == same.fares_removed == same.fares_changed == []
+    assert not same.changed
+
+
+def test_fare_ic_price_optional(make_feed):
+    without = make_feed(fare_attributes="fare_id,price,currency_type\nF200,200,JPY\n")
+    with_ic = make_feed(fare_attributes="fare_id,price,currency_type,ic_price\nF200,200,JPY,190\n")
+    blank_ic = make_feed(fare_attributes="fare_id,price,currency_type,ic_price\nF200,200,JPY,\n")
+    added_ic = feed_diff(without, with_ic).fares_changed
+    assert len(added_ic) == 1
+    assert (added_ic[0].before.ic_price, added_ic[0].after.ic_price) == ("", "190")
+    assert feed_diff(without, blank_ic).fares_changed == []
+    dropped = feed_diff(with_ic, without).fares_changed
+    assert (dropped[0].before.ic_price, dropped[0].after.ic_price) == ("190", "")
+
+
+def test_fare_missing_or_empty_file(make_feed, tozai):
+    header_only = make_feed(fare_attributes=_FARE_HEADER)
+    missing = make_feed(fare_attributes=None)
+    empty_bytes = make_feed(fare_attributes="")
+
+    for other in (header_only, missing, empty_bytes):
+        gone = feed_diff(tozai, other)
+        assert [f.fare_id for f in gone.fares_removed] == ["F200"]
+        assert gone.fares_added == gone.fares_changed == []
+        assert gone.changed
+        born = feed_diff(other, tozai)
+        assert [f.fare_id for f in born.fares_added] == ["F200"]
+        assert born.fares_removed == born.fares_changed == []
+
+    both_missing = feed_diff(missing, make_feed(fare_attributes=None))
+    assert (
+        both_missing.fares_added == both_missing.fares_removed == both_missing.fares_changed == []
+    )
+    both_empty = feed_diff(header_only, empty_bytes)
+    assert both_empty.fares_added == both_empty.fares_removed == both_empty.fares_changed == []
+
+
+def test_fare_skips_blank_id_and_keeps_last_duplicate(make_feed):
+    old = make_feed(
+        fare_attributes=_fares(
+            ",999,JPY,0,0,",
+            "F200,200,JPY,0,0,",
+            "F200,210,JPY,0,0,",
+        )
+    )
+    new = make_feed(fare_attributes=_fares("F200,210,JPY,0,0,"))
+    d = feed_diff(old, new)
+    assert d.fares_added == d.fares_removed == d.fares_changed == []
+
+
+def test_fare_text_en_ja(make_feed):
+    old = make_feed(fare_attributes=_fares("F200,200,JPY,0,0,190", "F100,100,JPY,0,0,"))
+    new = make_feed(fare_attributes=_fares("F200,220,JPY,0,0,210", "F300,300,JPY,0,0,"))
+    d = feed_diff(old, new)
+    en = render_feed_diff(d, "en")
+    assert "Fares added:" in en and "  - F300: 300 JPY" in en
+    assert "Fares removed:" in en and "  - F100: 100 JPY" in en
+    assert "Fares changed:" in en
+    assert "  - F200: 200 JPY (IC 190) → 220 JPY (IC 210)" in en
+    ja = render_feed_diff(d, "ja")
+    assert "新設運賃:" in ja and "  - F300: 300 JPY" in ja
+    assert "廃止運賃:" in ja and "  - F100: 100 JPY" in ja
+    assert "運賃変更:" in ja
+    assert "  - F200: 200 JPY (IC 190) → 220 JPY (IC 210)" in ja
+    assert "Fares changed" not in ja
+
+
+def test_fare_json(make_feed):
+    old = make_feed(fare_attributes=_fares("F200,200,JPY,0,0,190"))
+    new = make_feed(fare_attributes=_fares("F200,220,JPY,0,0,", "F300,300,JPY,0,0,290"))
+    body = feed_diff(old, new).to_dict()
+    assert body["fares_added"] == [
+        {"fare_id": "F300", "price": "300", "currency_type": "JPY", "ic_price": "290"}
+    ]
+    assert body["fares_removed"] == []
+    assert body["fares_changed"] == [
+        {
+            "fare_id": "F200",
+            "before": {
+                "fare_id": "F200",
+                "price": "200",
+                "currency_type": "JPY",
+                "ic_price": "190",
+            },
+            "after": {
+                "fare_id": "F200",
+                "price": "220",
+                "currency_type": "JPY",
+                "ic_price": "",
+            },
+        }
+    ]
+    assert body["changed"] is True
+    doc = diff_to_dict(feed_diff(old, new), [])
+    assert doc["feed"]["fares_changed"][0]["after"]["price"] == "220"
+
+
+def test_cli_diff_fares(tmp_path, capsys):
+    old, new = tmp_path / "old", tmp_path / "new"
+    shutil.copytree(FIXTURE, old)
+    shutil.copytree(FIXTURE, new)
+    (new / "fare_attributes.txt").write_text(
+        "fare_id,price,currency_type,payment_method,transfers,agency_id,ic_price\n"
+        "F200,250,JPY,0,0,5000020999990,240\n"
+        "F500,500,JPY,0,0,5000020999990,\n",
+        encoding="utf-8",
+    )
+
+    assert main(["diff", str(old), str(new), "--lang", "en"]) == 0
+    text = capsys.readouterr().out
+    assert "Fares added:" in text and "F500: 500 JPY" in text
+    assert "Fares changed:" in text and "F200: 200 JPY → 250 JPY (IC 240)" in text
+
+    assert main(["diff", str(old), str(new), "--lang", "ja"]) == 0
+    text = capsys.readouterr().out
+    assert "新設運賃:" in text and "運賃変更:" in text
+    assert "F200: 200 JPY → 250 JPY (IC 240)" in text
+
+    assert main(["diff", str(old), str(new), "--format", "json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["feed"]["fares_added"][0]["fare_id"] == "F500"
+    assert data["feed"]["fares_changed"][0]["before"]["price"] == "200"
+    assert data["feed"]["fares_changed"][0]["after"]["ic_price"] == "240"
+    assert data["feed"]["changed"] is True
+
+    (new / "fare_attributes.txt").unlink()
+    assert main(["diff", str(old), str(new), "--lang", "en"]) == 0
+    text = capsys.readouterr().out
+    assert "Fares removed:" in text and "F200: 200 JPY" in text

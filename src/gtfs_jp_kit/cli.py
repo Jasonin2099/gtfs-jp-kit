@@ -219,7 +219,9 @@ def build_parser() -> argparse.ArgumentParser:
     i.add_argument("--lang", choices=["en", "ja"], default="en")
     i.set_defaults(func=_cmd_info)
 
-    d = sub.add_parser("diff", help="what changes for passengers between two feed versions")
+    d = sub.add_parser(
+        "diff", help="stops, routes, fares and timetables that change between two feeds"
+    )
     d.add_argument("old")
     d.add_argument("new")
     d.add_argument("--stop", action="append", help="also diff this stop's timetable (repeatable)")

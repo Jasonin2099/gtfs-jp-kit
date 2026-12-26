@@ -1,8 +1,9 @@
 """Passenger-facing differences between two feed versions (ダイヤ改正).
 
 This is deliberately narrow: it answers "what changes at this stop?" and
-"which stops and routes appear or disappear?", the things a 改正のお知らせ
-needs. Stops that moved by more than a set distance are included too.
+"which stops, routes and fares appear or disappear?", the things a 改正のお知らせ
+needs. Stops that moved by more than a set distance are included too, as are
+fare_attributes.txt prices keyed by fare_id.
 For a full semantic diff of two feeds, see gtfs-semantic-diff.
 """
 
@@ -139,6 +140,40 @@ class MovedStop:
 
 
 @dataclass
+class Fare:
+    """One fare_attributes.txt row, identified by fare_id."""
+
+    fare_id: str
+    price: str
+    currency_type: str
+    ic_price: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "fare_id": self.fare_id,
+            "price": self.price,
+            "currency_type": self.currency_type,
+            "ic_price": self.ic_price,
+        }
+
+
+@dataclass
+class FareChange:
+    """A fare_id present in both feeds whose price, currency or IC fare changed."""
+
+    fare_id: str
+    before: Fare
+    after: Fare
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "fare_id": self.fare_id,
+            "before": self.before.to_dict(),
+            "after": self.after.to_dict(),
+        }
+
+
+@dataclass
 class FeedDiff:
     version: tuple[str, str]
     period: tuple[str, str]
@@ -148,6 +183,23 @@ class FeedDiff:
     stops_moved: list[MovedStop]
     routes_added: list[str]
     routes_removed: list[str]
+    fares_added: list[Fare] = field(default_factory=list)
+    fares_removed: list[Fare] = field(default_factory=list)
+    fares_changed: list[FareChange] = field(default_factory=list)
+
+    @property
+    def changed(self) -> bool:
+        return bool(
+            self.stops_added
+            or self.stops_removed
+            or self.stops_renamed
+            or self.stops_moved
+            or self.routes_added
+            or self.routes_removed
+            or self.fares_added
+            or self.fares_removed
+            or self.fares_changed
+        )
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -162,7 +214,72 @@ class FeedDiff:
             "stops_moved": [stop.to_dict() for stop in self.stops_moved],
             "routes_added": list(self.routes_added),
             "routes_removed": list(self.routes_removed),
+            "fares_added": [fare.to_dict() for fare in self.fares_added],
+            "fares_removed": [fare.to_dict() for fare in self.fares_removed],
+            "fares_changed": [fare.to_dict() for fare in self.fares_changed],
+            "changed": self.changed,
         }
+
+
+def _fare_index(feed: Feed) -> dict[str, dict[str, str]]:
+    """Map fare_id to its row. A missing or empty fare_attributes.txt yields {}."""
+    found: dict[str, dict[str, str]] = {}
+    for row in feed["fare_attributes"]:
+        fare_id = row.get("fare_id", "")
+        if fare_id:
+            found[fare_id] = row
+    return found
+
+
+def _fare(row: dict[str, str], fare_id: str) -> Fare:
+    return Fare(
+        fare_id=fare_id,
+        price=row.get("price", ""),
+        currency_type=row.get("currency_type", ""),
+        ic_price=row.get("ic_price", ""),
+    )
+
+
+def _fare_fields(fare: Fare) -> tuple[str, str, str]:
+    return fare.price, fare.currency_type, fare.ic_price
+
+
+def _fare_diffs(old: Feed, new: Feed) -> tuple[list[Fare], list[Fare], list[FareChange]]:
+    """Added, removed and changed fares, compared by fare_id.
+
+    A fare is changed when ``price``, ``currency_type`` or ``ic_price``
+    differs. A missing ``ic_price`` column is treated as an empty value, so
+    feeds without that GTFS-JP field still compare cleanly.
+    """
+    a, b = _fare_index(old), _fare_index(new)
+    added = [_fare(b[k], k) for k in sorted(set(b) - set(a))]
+    removed = [_fare(a[k], k) for k in sorted(set(a) - set(b))]
+    changed: list[FareChange] = []
+    for fare_id in sorted(set(a) & set(b)):
+        before, after = _fare(a[fare_id], fare_id), _fare(b[fare_id], fare_id)
+        if _fare_fields(before) != _fare_fields(after):
+            changed.append(FareChange(fare_id, before, after))
+    return added, removed, changed
+
+
+def _fare_amount(fare: Fare) -> str:
+    amount = " ".join(x for x in (fare.price, fare.currency_type) if x)
+    if fare.ic_price:
+        ic = f"(IC {fare.ic_price})"
+        return f"{amount} {ic}".strip()
+    return amount
+
+
+def _fare_line(fare: Fare) -> str:
+    amount = _fare_amount(fare)
+    return f"{fare.fare_id}: {amount}" if amount else fare.fare_id
+
+
+def _fare_change_line(change: FareChange) -> str:
+    before, after = _fare_amount(change.before), _fare_amount(change.after)
+    if before or after:
+        return f"{change.fare_id}: {before} → {after}"
+    return change.fare_id
 
 
 def _moved_stops(
@@ -183,13 +300,18 @@ def _moved_stops(
 
 
 def feed_diff(old: Feed, new: Feed, moved_threshold_m: float = 50.0) -> FeedDiff:
-    """Stops, routes and versions that differ between two feeds.
+    """Stops, routes, fares and versions that differ between two feeds.
 
     A stop present in both feeds is listed in ``stops_moved`` when both
     coordinates are valid and the haversine distance, rounded to 0.1 m, is
     greater than ``moved_threshold_m`` (default 50). Missing or non-numeric
     coordinates, and latitudes or longitudes outside their valid ranges,
     are skipped.
+
+    Fares are compared by ``fare_id`` in fare_attributes.txt. A fare is
+    listed in ``fares_changed`` when ``price``, ``currency_type`` or the
+    GTFS-JP ``ic_price`` differs. A missing or empty fare_attributes.txt
+    on either side is treated as having no fares.
     """
 
     def info(f: Feed) -> dict[str, str]:
@@ -202,6 +324,7 @@ def feed_diff(old: Feed, new: Feed, moved_threshold_m: float = 50.0) -> FeedDiff
     def rname(r: dict[str, str]) -> str:
         return " ".join(x for x in (r.get("route_short_name"), r.get("route_long_name")) if x)
 
+    fares_added, fares_removed, fares_changed = _fare_diffs(old, new)
     return FeedDiff(
         version=(ia.get("feed_version", ""), ib.get("feed_version", "")),
         period=(
@@ -218,6 +341,9 @@ def feed_diff(old: Feed, new: Feed, moved_threshold_m: float = 50.0) -> FeedDiff
         stops_moved=_moved_stops(sa, sb, moved_threshold_m),
         routes_added=sorted(f"{rname(rb[k])} ({k})" for k in set(rb) - set(ra)),
         routes_removed=sorted(f"{rname(ra[k])} ({k})" for k in set(ra) - set(rb)),
+        fares_added=fares_added,
+        fares_removed=fares_removed,
+        fares_changed=fares_changed,
     )
 
 
@@ -268,6 +394,9 @@ def render_feed_diff(d: FeedDiff, lang: str = "en") -> str:
         ("移動した停留所" if ja else "Stops moved", moved),
         ("新設路線" if ja else "Routes added", d.routes_added),
         ("廃止路線" if ja else "Routes removed", d.routes_removed),
+        ("新設運賃" if ja else "Fares added", [_fare_line(f) for f in d.fares_added]),
+        ("廃止運賃" if ja else "Fares removed", [_fare_line(f) for f in d.fares_removed]),
+        ("運賃変更" if ja else "Fares changed", [_fare_change_line(c) for c in d.fares_changed]),
     ]
     for title, items in groups:
         if items:
