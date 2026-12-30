@@ -127,6 +127,8 @@ def structure(feed: Feed) -> Iterator[Finding]:
         )
         return
     keys: dict[str, set[str]] = {}
+    #: (table, field) -> values present in that column; built once per pair.
+    value_sets: dict[tuple[str, str], set[str]] = {}
     #: primary key (table_name, field_name, language, record_id, record_sub_id,
     #: field_value) -> (first line, its translation)
     first: dict[tuple[str, ...], tuple[int, str]] = {}
@@ -210,8 +212,10 @@ def structure(feed: Feed) -> Iterator[Finding]:
                 )
         if val:
             field_name = row.get("field_name", "")
-            values = {r.get(field_name, "") for r in feed[name]}
-            if val not in values:
+            cache_key = (name, field_name)
+            if cache_key not in value_sets:
+                value_sets[cache_key] = {r.get(field_name, "") for r in feed[name]}
+            if val not in value_sets[cache_key]:
                 yield Finding(
                     "translation-unused-value",
                     "warning",
